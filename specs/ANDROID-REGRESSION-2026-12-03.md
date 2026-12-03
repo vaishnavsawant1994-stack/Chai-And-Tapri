@@ -30,7 +30,7 @@ Evidence:
 
 The emulator log included a WindowManager transition-commit warning during one UI transition; instrumentation continued to completion and the aggregate reports no failed or skipped tests. No physical Bluetooth or shop test was performed. Android emulator results do not qualify a physical headset, noisy-counter recognition, real shop operation, production recovery or independent security review. The visual browser authorization gate is unchanged.
 
-The serial-pinned Windows runner now works from the repository root and reconstructs Gradle `-Pname=value` arguments that PowerShell splits when invoking `.cmd` files. A root dry-run with the clean-install class filter and all three recovery arguments succeeded and configured `connectedDebugAndroidTest`; the dry-run itself did not execute an instrumentation test.
+The serial-pinned Windows runner now works from the repository root and reconstructs Gradle `-Pname=value` arguments that PowerShell splits when invoking `.cmd` files. A root dry-run with the clean-install class filter and all three recovery arguments succeeded and configured `connectedDebugAndroidTest`; the dry-run itself did not execute an instrumentation test. Then the root-invoked runner executed the CT-04 permission grant filter on `Tapri_Recovery_Isolated`: **1/1 passed**, 0 failures/errors/skips (24.132 seconds). The new test remains outside the 161-case full-run count.
 
 ## Scope
 
