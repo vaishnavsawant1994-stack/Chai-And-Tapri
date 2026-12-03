@@ -1,0 +1,27 @@
+# Android Current-Source Regression — 3 December 2026
+
+## Result
+
+**PASS** on the API 37 `Tapri_Recovery_Isolated` Android Virtual Device. WHPX diagnostic reported acceleration installed and usable. The emulator booted as `emulator-5554`.
+
+Command from `android/`:
+
+```powershell
+.\gradlew.bat --no-daemon connectedDebugAndroidTest --console=plain
+```
+
+Gradle completed successfully in **11m45s**. The JUnit aggregate reports **156 tests, 0 failures, 0 errors, 0 skipped** across 10 suites. `SqliteCounterPersistenceTest` contributed 125 cases. The report was generated from current source at feature commit `f960ad6` (the subsequent `ced70e0` changed documentation only).
+
+Evidence:
+
+- JUnit: `android/app/build/outputs/androidTest-results/connected/debug/TEST-Tapri_Recovery_Isolated(AVD) - 17.xml`
+- HTML: `android/app/build/reports/androidTests/connected/debug/index.html`
+- AVD: `Tapri_Recovery_Isolated`, API 37, x86_64, WHPX.
+- Current Kotlin/JVM run: **106/106 passed** with `testDebugUnitTest`.
+- Hosted CI for `f960ad6`: PostgreSQL backend **47/47**, prototype **52/52**, Android JVM tests, debug/instrumentation APK assembly and lint all passed; see [CI run 47102186706](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47102186706).
+
+The emulator log included a WindowManager transition-commit warning during one UI transition; instrumentation continued to completion and the aggregate reports no failed or skipped tests. No physical Bluetooth or shop test was performed. Android emulator results do not qualify a physical headset, noisy-counter recognition, real shop operation, production recovery or independent security review. The visual browser authorization gate is unchanged.
+
+## Scope
+
+This regression verifies the tested Android prototype flows in the current source tree. It does not certify all 32 shopkeeper screens as complete or production-ready. CAT-051B hard power-loss, physical storage pressure, hardware Keystore failure and second-device/person recovery remain distinct open gates.
