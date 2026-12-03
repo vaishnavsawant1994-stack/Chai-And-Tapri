@@ -1,10 +1,14 @@
 # CAT-049 Android Prototype
 
-## Current-source CT-30 sync-health alerts ? 4 December 2026
+## Current-source API 37 regression after accessibility cleanup ? 4 December 2026
 
-Business Alerts now reads aggregate local outbox counts and WorkManager state. It shows pending, blocked-contract, conflict, and acknowledged counts without displaying event IDs or payloads; pending is not presented as server acceptance. The owner action opens Cloud Sync; staff does not receive the owner-only action. Kotlin/JVM **118/118**, focused API 37 sync-alert instrumentation **1/1**, APK assembly passed, lint **0 errors / 213 warnings**. The latest full API 37 current-source run had **157/164 pass, 7 failures, 0 errors, 0 skipped**; several failures showed UI/permission expectation issues and Pixel Launcher ANR symptoms. See [`CT-30 sync-health report`](../specs/CT-30-SYNC-HEALTH-ALERTS-REPORT-2026-12-04.md) and copied JUnit evidence under `../test-evidence/2026-12-04/ct30-sync-health/`. This local monitoring does not implement remote sync or prove delivery; CT-30 and the full regression gate remain open.
+The complete serial-pinned API 37 instrumentation suite passed **164/164, 0 failures/errors/skips** in 11m51s. Accessibility-node handling in two UI tests now recycles snapshots while searching. The previously failing Quick Sale Udhar test and the supplier-directory test passed in the full run after focused reruns. Kotlin/JVM **118/118**, APK builds, lint **0 errors / 213 warnings**. See [`accessibility cleanup regression report`](../specs/ANDROID-REGRESSION-2026-12-04-ACCESSIBILITY-CLEANUP.md). This is emulator qualification for the included suite only; hardware Bluetooth, real-shop trials, and production/security gates remain open.
 
-## Current-source verification - 4 December 2026
+## CT-30 local sync-health alerts ? 4 December 2026
+
+Business Alerts reads aggregate local outbox counts and WorkManager state. It shows pending, blocked-contract, conflict, and acknowledged counts without displaying IDs or payloads; pending is not presented as server acceptance. The owner action opens Cloud Sync. Focused API 37 alert test **1/1**, full current-source suite **164/164, 0 failures/errors/skips**, Kotlin/JVM **118/118**, APK builds passed, lint **0 errors / 213 warnings**. The earlier 157/164 and 163/164 runs are troubleshooting history superseded by the final pass after instrumentation accessibility-node cleanup. This local monitoring does not implement remote sync or prove delivery. See [CT-30 report](../specs/CT-30-SYNC-HEALTH-ALERTS-REPORT-2026-12-04.md) and [regression cleanup report](../specs/ANDROID-REGRESSION-2026-12-04-ACCESSIBILITY-CLEANUP.md).
+
+## Earlier API 37 verification before CT-30 and test-helper changes
 
 API 37 connected instrumentation passed **164/164** with no failures, errors, or skips in 22m55s. Kotlin/JVM passed **114/114**, debug and instrumentation APK assembly passed, lint reported **0 errors / 213 warnings**, and prototype Node passed **52/52**. This qualifies tested emulator flows only; physical Bluetooth, noisy-shop, cross-device recovery, independent security review, browser visual authorization, and production rollout remain open. See [the regression evidence report](../specs/ANDROID-REGRESSION-ATTEMPT-2026-12-04-ADB-HANG.md).
 

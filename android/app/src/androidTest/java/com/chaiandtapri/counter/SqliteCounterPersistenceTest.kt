@@ -3702,34 +3702,67 @@ class SqliteCounterPersistenceTest {
                     val root = instrumentation.uiAutomation.rootInActiveWindow
                     var selected: AccessibilityNodeInfo? = null
                     if (root != null) {
-                        val labels = mutableListOf<String>()
-                        fun visit(node: AccessibilityNodeInfo) {
-                            node.text?.toString()?.let(labels::add)
-                            node.hintText?.toString()?.let(labels::add)
-                            val matches = when {
-                                prefix != null -> node.text?.toString()?.startsWith(prefix, true) == true
-                                hint != null -> node.hintText?.toString()?.equals(hint, true) == true
-                                else -> node.className?.toString() == className
+                        try {
+                            val labels = mutableListOf<String>()
+                            fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                                node.text?.toString()?.let(labels::add)
+                                node.hintText?.toString()?.let(labels::add)
+                                val matches = when {
+                                    prefix != null -> node.text?.toString()?.startsWith(prefix, true) == true
+                                    hint != null -> node.hintText?.toString()?.equals(hint, true) == true
+                                    else -> node.className?.toString() == className
+                                }
+                                if (matches) return AccessibilityNodeInfo.obtain(node)
+                                for (index in 0 until node.childCount) {
+                                    val child = node.getChild(index) ?: continue
+                                    val match = try { visit(child) } finally { child.recycle() }
+                                    if (match != null) return match
+                                }
+                                return null
                             }
-                            if (selected == null && matches) selected = node
-                            for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
+                            selected = visit(root)
+                            lastTree = labels.joinToString(" | ")
+                        } finally {
+                            root.recycle()
                         }
-                        visit(root)
-                        lastTree = labels.joinToString(" | ")
                     }
                     selected?.let { return it }
                     Thread.sleep(100)
                 }
                 throw AssertionError("Supplier UI node not found: prefix=$prefix hint=$hint class=$className; UI=$lastTree")
             }
-            assertTrue(awaitNode(hint = "Search suppliers by name or ID", className = EditText::class.java.name).performAction(
-                AccessibilityNodeInfo.ACTION_SET_TEXT,
-                Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Alpha") }
-            ))
-            assertTrue(awaitNode(prefix = "Alpha Dealer").text.toString().contains("Alpha Dealer"))
-            val directoryActions = instrumentation.uiAutomation.rootInActiveWindow.findAccessibilityNodeInfosByText("View supplier details")
-            assertEquals("Search should leave one supplier card in the directory", 1, directoryActions.size)
-            assertTrue(awaitNode(prefix = "View supplier details").performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            fun useNode(prefix: String? = null, hint: String? = null, className: String? = null, action: (AccessibilityNodeInfo) -> Unit) {
+                val node = awaitNode(prefix, hint, className)
+                try { action(node) } finally { node.recycle() }
+            }
+            fun clickNode(prefix: String) = useNode(prefix = prefix) {
+                assertTrue("Could not select supplier control: $prefix", it.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            }
+            fun setText(hint: String, value: String) = useNode(hint = hint, className = EditText::class.java.name) {
+                assertTrue("Could not enter supplier field: $hint", it.performAction(
+                    AccessibilityNodeInfo.ACTION_SET_TEXT,
+                    Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value) }
+                ))
+            }
+            useNode(hint = "Search suppliers by name or ID", className = EditText::class.java.name) {
+                assertTrue(it.performAction(
+                    AccessibilityNodeInfo.ACTION_SET_TEXT,
+                    Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Alpha") }
+                ))
+            }
+            useNode(prefix = "Alpha Dealer") { assertTrue(it.text.toString().contains("Alpha Dealer")) }
+            val treeRoot = instrumentation.uiAutomation.rootInActiveWindow
+            val directoryActions = try {
+                treeRoot?.findAccessibilityNodeInfosByText("View supplier details").orEmpty()
+            } finally {
+                treeRoot?.recycle()
+            }
+            try {
+                assertEquals("Search should leave one supplier card in the directory", 1, directoryActions.size)
+            } finally {
+                directoryActions.forEach(AccessibilityNodeInfo::recycle)
+            }
+            clickNode("View supplier details")
 
             details = detailsMonitor.waitForActivityWithTimeout(5_000) as? SupplierDetailsActivity
             assertNotNull("Supplier details should open from the filtered directory", details)
@@ -3746,17 +3779,11 @@ class SqliteCounterPersistenceTest {
             assertTrue(strings.any { it.contains("Staff-declared cash") && it.contains("₹3.00") })
             assertFalse("A supplier profile must not expose another supplier's records", strings.any { it.contains("Beta Dealer") || it.contains("beta_dealer") })
 
-            assertTrue(awaitNode(prefix = "Edit supplier profile").performAction(AccessibilityNodeInfo.ACTION_CLICK))
-            assertTrue(awaitNode(hint = "Supplier / dealer name", className = EditText::class.java.name).performAction(
-                AccessibilityNodeInfo.ACTION_SET_TEXT,
-                Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Alpha Dealer Updated") }
-            ))
-            assertTrue(awaitNode(hint = "Business phone (optional)", className = EditText::class.java.name).performAction(
-                AccessibilityNodeInfo.ACTION_SET_TEXT,
-                Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "+91 98765 43210") }
-            ))
-            assertTrue(awaitNode(prefix = "Save").performAction(AccessibilityNodeInfo.ACTION_CLICK))
-            assertTrue(awaitNode(prefix = "Alpha Dealer Updated").text.toString().contains("Alpha Dealer Updated"))
+            clickNode("Edit supplier profile")
+            setText("Supplier / dealer name", "Alpha Dealer Updated")
+            setText("Business phone (optional)", "+91 98765 43210")
+            clickNode("Save")
+            useNode(prefix = "Alpha Dealer Updated") { assertTrue(it.text.toString().contains("Alpha Dealer Updated")) }
             val reopened = CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true)
             assertEquals("Alpha Dealer Updated", reopened.suppliers().single { it.supplierId == "alpha_dealer" }.name)
             assertEquals("+91 98765 43210", reopened.suppliers().single { it.supplierId == "alpha_dealer" }.phone)
@@ -6497,32 +6524,43 @@ class SqliteCounterPersistenceTest {
                     val root = instrumentation.uiAutomation.rootInActiveWindow
                     fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
                         if (node == null) return null
-                        if (node.text?.toString()?.startsWith(prefix, ignoreCase = true) == true) return node
-                        for (index in 0 until node.childCount) find(node.getChild(index))?.let { return it }
+                        if (node.text?.toString()?.startsWith(prefix, ignoreCase = true) == true) {
+                            return AccessibilityNodeInfo.obtain(node)
+                        }
+                        for (index in 0 until node.childCount) {
+                            val child = node.getChild(index) ?: continue
+                            val match = try { find(child) } finally { child.recycle() }
+                            if (match != null) return match
+                        }
                         return null
                     }
-                    find(root)?.let { return it }
+                    val match = try { find(root) } finally { root?.recycle() }
+                    match?.let { return it }
                     Thread.sleep(100)
                 }
                 throw AssertionError("UI item not found: $prefix")
             }
             fun click(prefix: String) {
                 val node = awaitNode(prefix)
-                val bounds = android.graphics.Rect()
-                node.getBoundsInScreen(bounds)
-                assertTrue("UI control has no visible bounds: $prefix", !bounds.isEmpty)
-                val automation = instrumentation.uiAutomation
-                val now = android.os.SystemClock.uptimeMillis()
-                val x = bounds.exactCenterX()
-                val y = bounds.exactCenterY()
-                val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0)
-                val up = MotionEvent.obtain(now, now + 80, MotionEvent.ACTION_UP, x, y, 0)
                 try {
-                    assertTrue("Could not tap UI control: $prefix", automation.injectInputEvent(down, true))
-                    assertTrue("Could not release tap: $prefix", automation.injectInputEvent(up, true))
+                    val bounds = android.graphics.Rect()
+                    node.getBoundsInScreen(bounds)
+                    assertTrue("UI control has no visible bounds: $prefix", !bounds.isEmpty)
+                    val automation = instrumentation.uiAutomation
+                    val now = android.os.SystemClock.uptimeMillis()
+                    val x = bounds.exactCenterX()
+                    val y = bounds.exactCenterY()
+                    val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0)
+                    val up = MotionEvent.obtain(now, now + 80, MotionEvent.ACTION_UP, x, y, 0)
+                    try {
+                        assertTrue("Could not tap UI control: $prefix", automation.injectInputEvent(down, true))
+                        assertTrue("Could not release tap: $prefix", automation.injectInputEvent(up, true))
+                    } finally {
+                        down.recycle()
+                        up.recycle()
+                    }
                 } finally {
-                    down.recycle()
-                    up.recycle()
+                    node.recycle()
                 }
             }
 
@@ -6530,7 +6568,11 @@ class SqliteCounterPersistenceTest {
             click("Checkout")
             click("Udhar")
             val selected = awaitNode("Asha")
-            assertTrue("Saved customer option should be selectable", selected.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            try {
+                assertTrue("Saved customer option should be selectable", selected.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            } finally {
+                selected.recycle()
+            }
 
             val reopened = CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true)
             val order = reopened.allOrders().maxByOrNull { it.number }
