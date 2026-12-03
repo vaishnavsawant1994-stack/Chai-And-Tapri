@@ -1,5 +1,9 @@
 # CAT-051B - Backup, Restore, Recovery UI and Failure Qualification
 
+## Current-source interrupted recovery-secret cleanup — 3 December 2026
+
+Restore and backup verification now clear the caller-supplied secret array even when maintenance admission is interrupted before the internal operation starts. Focused API 37 instrumentation passed 1/1; Kotlin/JVM 114/114; `testDebugUnitTest assembleDebug lintDebug` passed; lint 0 errors / 213 warnings. Full Android and Node/backend suites were not rerun. This is a local memory-cleanup path fix, not proof of physical memory erasure, key-loss recovery, or independent security qualification. Details: [focused report](CAT-051B-RECOVERY-SECRET-CLEANUP-REPORT-2026-12-03.md).
+
 ## Current-source SAF export and clean-install recovery — 3 December 2026
 
 Repeated the synthetic recovery flow on the dedicated `Tapri_Recovery_Clean_2026` API 37 AVD using the current source. The real SAF export/restore UI test `ownerBackupMenuCreatesEncryptedSyntheticBackupThroughSafUi` passed **1/1**. It exported a 303,228-byte encrypted `.ctbackup` to shared Downloads and authenticated/restored it through the UI. The archive was pulled outside app storage and retained locally at `test-evidence/2026-12-03/cat051b-clean-install/cat051b-saf-roundtrip-1796317582979.ctbackup`; SHA-256 `2014FEBBFD5AF16B1191F6732B450C0D2E3FD50089058172E7F6B4E20E01BB80`. It contains synthetic records only and is not committed.

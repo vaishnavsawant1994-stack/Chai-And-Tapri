@@ -7625,6 +7625,41 @@ class SqliteCounterPersistenceTest {
         context.deleteDatabase(databaseName)
     }
 
+    @Test fun recoverySecretsAreClearedWhenMaintenanceAdmissionIsInterrupted() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val operation = BusinessWriteBarrier.tryBeginBusinessOperation()
+        assertNotNull("Synthetic active operation should hold backup/restore maintenance admission", operation)
+        try {
+            fun assertSecretClearedWhenInterrupted(secret: CharArray, action: () -> Unit) {
+                val failure = java.util.concurrent.atomic.AtomicReference<Throwable?>()
+                val worker = Thread {
+                    try { action() } catch (error: Throwable) { failure.set(error) }
+                }
+                worker.start()
+                val waitingDeadline = System.currentTimeMillis() + 5_000
+                while (worker.state != Thread.State.WAITING && worker.isAlive && System.currentTimeMillis() < waitingDeadline) Thread.sleep(10)
+                assertEquals("Operation should be waiting for the active business lease", Thread.State.WAITING, worker.state)
+                worker.interrupt()
+                worker.join(5_000)
+                assertFalse("Interrupted recovery operation should terminate", worker.isAlive)
+                assertTrue("Interrupted maintenance admission should fail closed", failure.get() is IllegalStateException)
+                assertTrue("Caller-provided recovery characters should be erased on every exit", secret.all { it == '\u0000' })
+            }
+
+            val restoreSecret = "restore-secret-123".toCharArray()
+            assertSecretClearedWhenInterrupted(restoreSecret) {
+                PortableSnapshotBackup(context).restore(java.io.ByteArrayInputStream(byteArrayOf()), restoreSecret, true)
+            }
+            val verifySecret = "verify-secret-1234".toCharArray()
+            assertSecretClearedWhenInterrupted(verifySecret) {
+                PortableSnapshotBackup(context).verify(java.io.ByteArrayInputStream(byteArrayOf()), verifySecret)
+            }
+        } finally {
+            operation?.close()
+        }
+        assertNull("Interrupted maintenance must not strand the barrier", BusinessWriteBarrier.currentMaintenance())
+    }
+
     @Test fun maintenanceBarrierRejectsAndRollsBackBusinessWritesThenReleases() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.deleteDatabase("chai_tapri_counter.db")

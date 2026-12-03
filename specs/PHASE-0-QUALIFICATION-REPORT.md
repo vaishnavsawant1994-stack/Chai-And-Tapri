@@ -1,5 +1,9 @@
 # Chai And Tapri OS Ã¢â‚¬â€ Phase 0 Qualification Report
 
+## Current CAT-051B interrupted secret cleanup — 3 December 2026
+
+Focused API 37 instrumentation passed **1/1** for recovery-secret zeroization when restore/verify are interrupted while waiting for an active operation to finish. Kotlin/JVM **114/114**; `testDebugUnitTest assembleDebug lintDebug` passed; lint 0 errors / 213 warnings. This does not qualify physical memory erasure, device key-loss, hard power/storage failure, independent review, or CAT-051B completion. See [report](CAT-051B-RECOVERY-SECRET-CLEANUP-REPORT-2026-12-03.md).
+
 ## Current qualification update — 25 November 2026
 
 The serial-pinned API 37 instrumentation suite passed **138/138** in 12m57s on `Tapri_Recovery_Isolated` (`emulator-5554`). This includes the new CT-27 UI test that starts and ends an authenticated cashier shift through the actual screen and verifies actor, cash, handover and audit persistence. The same session separately passed current-source SAF encrypted backup/restore UI (1/1) and opt-in clean-install restore UI (1/1) using synthetic records. Current full-suite JUnit: `android/app/build/outputs/androidTest-results/connected/debug/TEST-Tapri_Recovery_Isolated(AVD) - 17.xml`.

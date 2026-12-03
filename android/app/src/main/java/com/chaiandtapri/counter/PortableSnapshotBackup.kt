@@ -69,8 +69,11 @@ class PortableSnapshotBackup(
     }
 
     /** Imports only after explicit replacement confirmation. A wrong key/corrupt snapshot never touches active data. */
-    fun restore(input: InputStream, recoverySecret: CharArray, confirmReplace: Boolean) =
-        BusinessWriteBarrier.duringMaintenance("Restoring encrypted backup") { restoreLocked(input, recoverySecret, confirmReplace) }
+    fun restore(input: InputStream, recoverySecret: CharArray, confirmReplace: Boolean) {
+        try {
+            BusinessWriteBarrier.duringMaintenance("Restoring encrypted backup") { restoreLocked(input, recoverySecret, confirmReplace) }
+        } finally { recoverySecret.fill('\u0000') }
+    }
 
     private fun restoreLocked(input: InputStream, recoverySecret: CharArray, confirmReplace: Boolean) {
       try {
@@ -133,8 +136,11 @@ class PortableSnapshotBackup(
     }
 
     /** Full preflight verification for a user-selected snapshot. No active database files are replaced. */
-    fun verify(input: InputStream, recoverySecret: CharArray): SnapshotMetadata =
-        BusinessWriteBarrier.duringMaintenance("Verifying encrypted backup") { verifyLocked(input, recoverySecret) }
+    fun verify(input: InputStream, recoverySecret: CharArray): SnapshotMetadata {
+        try {
+            return BusinessWriteBarrier.duringMaintenance("Verifying encrypted backup") { verifyLocked(input, recoverySecret) }
+        } finally { recoverySecret.fill('\u0000') }
+    }
 
     private fun verifyLocked(input: InputStream, recoverySecret: CharArray): SnapshotMetadata {
         val tempName = "$databaseName.portable-verify"

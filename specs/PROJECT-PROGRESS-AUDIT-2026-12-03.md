@@ -1,5 +1,9 @@
 # Chai And Tapri OS — Project Progress Audit
 
+## Current-source CAT-051B secret cleanup — 3 December 2026
+
+Restore and backup verification now erase supplied recovery-secret arrays even if maintenance admission is interrupted before their callbacks execute. API 37 focused test **1/1** passed; Kotlin/JVM **114/114**; unit-test/build/lint passed (0 lint errors / 213 warnings). Full Android and Node/backend suites were not rerun. This does not establish physical memory erasure, key-loss/power-loss recovery, or independent security review. See [report](CAT-051B-RECOVERY-SECRET-CLEANUP-REPORT-2026-12-03.md).
+
 ## Current-source CT-28 → CT-29 workflow — 3 December 2026
 
 CT-28 now displays a device-date local ledger summary for net sales, staff-declared cash, pending UPI, refunds, expenses, and current receivables, then links to CT-29 for that session's local close date. The date projection is clearly separate from drawer cash reconciliation. Focused API 37 UI instrumentation passed **1/1**; Kotlin/JVM **114/114**; `assembleDebug`, unit-test and lint tasks passed (0 lint errors / 213 warnings). Full Android and Node/backend suites were not rerun. Date totals use device timestamps; this is not verified settlement or a completed calendar-day close. See [route report](CT-28-29-SESSION-REPORT-ROUTE-2026-12-03.md).
