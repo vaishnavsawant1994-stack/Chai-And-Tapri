@@ -4359,6 +4359,71 @@ class SqliteCounterPersistenceTest {
         context.deleteDatabase("chai_tapri_counter.db")
     }
 
+    @Test fun dailyClosingOpensReportForSelectedSessionCloseDate() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        val model = CounterModel(SqliteCounterPersistence(context))
+        assertTrue(model.openCashDrawer(0, "session-report-open").contains("opened"))
+        assertTrue(model.closeCashDrawer(0, "session-report-close").contains("closed"))
+        val closedAt = model.closedCashDrawerHistory().single().closedAt!!
+        val expectedDate = java.time.Instant.ofEpochMilli(closedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        model.close()
+
+        val closing = instrumentation.startActivitySync(Intent(context, DailyClosingActivity::class.java)
+            .putExtra(DailyClosingActivity.EXTRA_SESSION_ID, "session-report-open")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        fun findText(target: String): AccessibilityNodeInfo? {
+            val root = instrumentation.uiAutomation.rootInActiveWindow ?: return null
+            var found: AccessibilityNodeInfo? = null
+            fun visit(node: AccessibilityNodeInfo?) {
+                if (node == null) return
+                if (node.text?.toString()?.contains(target, ignoreCase = true) == true) found = node
+                for (index in 0 until node.childCount) visit(node.getChild(index))
+            }
+            visit(root)
+            return found
+        }
+        try {
+            var route: AccessibilityNodeInfo? = null
+            repeat(100) {
+                route = findText("device-date report for session close")
+                if (route != null) return@repeat
+                Thread.sleep(100)
+            }
+            val visibleAtClosing = mutableListOf<String>()
+            fun collectVisible(node: AccessibilityNodeInfo?) {
+                if (node == null) return
+                node.text?.toString()?.let(visibleAtClosing::add)
+                for (index in 0 until node.childCount) collectVisible(node.getChild(index))
+            }
+            collectVisible(instrumentation.uiAutomation.rootInActiveWindow)
+            assertNotNull("Closed session should link to its close-date report; visible=${visibleAtClosing.joinToString(" | ")}", route)
+            assertTrue(route!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            var reportDateVisible = false
+            repeat(120) {
+                val root = instrumentation.uiAutomation.rootInActiveWindow
+                var texts = mutableListOf<String>()
+                fun collect(node: AccessibilityNodeInfo?) {
+                    if (node == null) return
+                    node.text?.toString()?.let(texts::add)
+                    for (index in 0 until node.childCount) collect(node.getChild(index))
+                }
+                collect(root)
+                reportDateVisible = texts.any { it.contains("Selected business date: $expectedDate") }
+                if (reportDateVisible) return@repeat
+                Thread.sleep(100)
+            }
+            assertTrue("CT-29 should open for the session's local close date $expectedDate", reportDateVisible)
+            assertTrue("Report date navigation must not mutate business records", SqliteCounterPersistence(context).use { db ->
+                db.load()!!.cashDrawerSessions.single { it.sessionId == "session-report-open" }.closedAt == closedAt
+            })
+        } finally {
+            instrumentation.runOnMainSync { closing.finish() }
+            context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        }
+    }
+
     @Test fun supplierReturnStockPayableAndAuditSurviveEncryptedDatabaseReopen() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.deleteDatabase("chai_tapri_counter.db")

@@ -1,5 +1,9 @@
 # Chai And Tapri OS — Project Progress Audit
 
+## Current-source CT-28 → CT-29 workflow — 3 December 2026
+
+Closed drawer review now opens the CT-29 local report for that session's device-local close date. The report date is validated and the session record is not mutated. Focused API 37 UI instrumentation passed **1/1**; Kotlin/JVM **114/114**; `assembleDebug`, unit-test and lint tasks passed (0 lint errors / 213 warnings). Full Android and Node/backend suites were not rerun. This remains date-report navigation, not a calendar-day close or settlement reconciliation. See [route report](CT-28-29-SESSION-REPORT-ROUTE-2026-12-03.md).
+
 ## Latest current-source regression — 3 December 2026
 
 After the CT-03 background session-lock change, the full serial-pinned API 37 instrumentation suite passed **161/161**, 0 failures/errors/skips, on `Tapri_Recovery_Isolated` (42m33s). Kotlin/JVM passed **114/114**; debug APK, instrumentation APK and lint tasks passed; lint reported 0 errors / 213 warnings. GitHub Actions run [47144505234](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47144505234) passed its PostgreSQL backend, browser prototype, and Android JVM/build/lint jobs. The CI workflow does not run emulator instrumentation. Full evidence and scope: [Android regression report](ANDROID-REGRESSION-2026-12-03.md).

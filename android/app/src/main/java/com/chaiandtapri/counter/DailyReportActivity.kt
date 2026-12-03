@@ -36,6 +36,10 @@ class DailyReportActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!SessionAccessGate.requireManager(this)) return
+        selectedDate = intent.getStringExtra(EXTRA_REPORT_DATE)
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?.takeIf { !it.isAfter(LocalDate.now(ZoneId.systemDefault())) }
+            ?: LocalDate.now(ZoneId.systemDefault())
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 28, 24, 24) }
         setContentView(ScrollView(this).apply { addView(content) })
         loadReport()
@@ -142,6 +146,10 @@ class DailyReportActivity : ComponentActivity() {
     private fun label(text: String, size: Float) = TextView(this).apply { this.text = text; textSize = size; setPadding(0, 8, 0, 8) }
     private fun button(text: String, action: () -> Unit) = Button(this).apply { this.text = text; minHeight = 56; setOnClickListener { action() } }
     override fun onDestroy() { destroyed = true; super.onDestroy() }
+
+    companion object {
+        const val EXTRA_REPORT_DATE = "com.chaiandtapri.counter.extra.REPORT_DATE"
+    }
 }
 
 private fun money(paise: Long) = "₹${paise / 100}.${(paise % 100).toString().padStart(2, '0')}"

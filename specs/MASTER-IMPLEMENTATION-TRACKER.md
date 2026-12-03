@@ -1001,3 +1001,6 @@ Local owner access no longer treats an unreadable encrypted store as an empty fi
 ## 3 December 2026 — CT-03 background session lock
 
 Added a five-minute local-session lock measured only while the Android app is backgrounded; internal screen navigation does not lock. Verification: Kotlin/JVM 114/114, focused API 37 Home/background/return instrumentation 1/1, APK builds pass, lint 0 errors. Full Android suite interrupted/not qualified for this increment; Node/backend not rerun. See [CT-03 background lock report](CT-03-BACKGROUND-SESSION-LOCK-REPORT-2026-12-03.md). Security review and device/OEM qualification remain open.
+# Current-source CT-28 → CT-29 route — 3 December 2026
+
+CT-28 closed-session review links to CT-29 using the selected drawer session's local close date. Focused API 37 instrumentation 1/1 passed and asserts no session mutation; Kotlin/JVM 114/114, debug APK and lint tasks passed (0 errors / 213 warnings). Full Android and Node/backend regression not rerun. Session review and date-based ledger report remain separate accounting views; this does not complete CT-28/29. [Evidence and limits](CT-28-29-SESSION-REPORT-ROUTE-2026-12-03.md).

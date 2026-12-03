@@ -188,6 +188,14 @@ class DailyClosingActivity : ComponentActivity() {
             prepareSessionCsv(session.sessionId)
         })
 
+        session.closedAt?.let { closedAt ->
+            val reportDate = java.time.Instant.ofEpochMilli(closedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            content.addView(button("Open device-date report for session close · CT-29") {
+                startActivity(Intent(this, DailyReportActivity::class.java)
+                    .putExtra(DailyReportActivity.EXTRA_REPORT_DATE, reportDate.toString()))
+            })
+        }
+
         val review = current.closingReview(session.sessionId)
         content.addView(label(if (review == null) "Review status: not acknowledged" else "Review status: acknowledged at ${time(review.reviewedAt)}${if (review.note.isBlank()) "" else " · ${review.note}"}", 14f))
         if (review == null) content.addView(button("Acknowledge review and note follow-up") { reviewDialog(session.sessionId, variance) })
