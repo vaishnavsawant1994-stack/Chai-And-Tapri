@@ -949,7 +949,7 @@ export class SyncService {
       for (const shop of shops.rows) {
         await c.query("SELECT set_config('app.current_shop',$1,true)", [shop.shop_id]);
         await c.query(`INSERT INTO shop_memberships(business_id,shop_id,user_id,role) VALUES($1,$2,$3,'owner')
-          ON CONFLICT (business_id,shop_id,user_id) DO NOTHING`, [invitation.business_id,shop.shop_id,userId]);
+          ON CONFLICT (shop_id,user_id) DO NOTHING`, [invitation.business_id,shop.shop_id,userId]);
       }
       await c.query("SELECT set_config('app.current_shop',$1,true)", [invitation.shop_id]);
       const device=await c.query(`INSERT INTO devices(device_id,business_id,shop_id,label,registered_by)

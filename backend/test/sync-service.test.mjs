@@ -37,6 +37,7 @@ test('business owner invitations are one-time, business-scoped, audited, and est
   try {
     enrollment=await service.register({email:`inviter-${suffix}@example.test`,password:'Synthetic-Only-Password-2026!',displayName:'Synthetic Inviter',businessName:'Synthetic Business',shopName:'Synthetic Shop',deviceId:randomUUID(),deviceLabel:'Owner Device'});
     const actor=await service.authenticate(enrollment.token,enrollment.shopId);
+    const branch=await service.createBusinessBranch(actor,{displayName:'Second Synthetic Branch',deviceLabel:'Branch Owner Device'});
     const created=await service.createBusinessOwnerInvitation(actor,{email:`invitee-${suffix}@example.test`});
     assert.match(created.invitationToken,/^[A-Za-z0-9_-]{43}$/);
     const listed=await service.businessOwnerInvitations(actor);
@@ -49,6 +50,9 @@ test('business owner invitations are one-time, business-scoped, audited, and est
     assert.equal(inviteeLogin.role,'owner');
     const inviteeActor=await service.authenticate(inviteeLogin.token,enrollment.shopId);
     assert.equal(inviteeActor.user_id,accepted.userId);
+    const branchDevice=await service.registerBusinessDevice(inviteeActor,{targetShopId:branch.branch.shopId,label:'Invitee branch device'});
+    const branchLogin=await service.login({email:`invitee-${suffix}@example.test`,password:accept.password,shopId:branch.branch.shopId,deviceId:branchDevice.deviceId});
+    assert.equal((await service.authenticate(branchLogin.token,branch.branch.shopId)).user_id,accepted.userId);
     await assert.rejects(service.acceptBusinessOwnerInvitation({...accept,deviceId:randomUUID()}),(error)=>error instanceof ApiError&&error.code==='invalid_business_owner_invitation');
     const acceptedListing=await service.businessOwnerInvitations(actor);
     assert.equal(acceptedListing.invitations[0].state,'accepted');
