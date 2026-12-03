@@ -44,11 +44,12 @@ class MainActivity : ComponentActivity() {
     private var voiceSessionActive=false
     private var speechForeground=false
     private var autoListenAfterReview=false
+    private var consecutiveRecognitionMisses=0
     private var autoListenControl:CheckBox?=null
     private var pendingRearmReason=VoiceRearmReason.OTHER_FAILURE
     private val speechHandler=Handler(Looper.getMainLooper())
     private val restartUtterance=Runnable{
-        if(VoiceCounterSessionPolicy.shouldRearm(voiceSessionActive,autoListenAfterReview,pendingRearmReason)&&speechForeground&&!isFinishing&&!isDestroyed){
+        if(VoiceCounterSessionPolicy.rearmDelayMs(voiceSessionActive,autoListenAfterReview,pendingRearmReason,consecutiveRecognitionMisses)!=null&&speechForeground&&!isFinishing&&!isDestroyed){
             requestPermissionsIfNeeded()
         }
     }
@@ -297,14 +298,14 @@ class MainActivity : ComponentActivity() {
 
     private fun useSample(text:String){transcript.setText(text);propose()}
     private fun startSession(){
-        if(session=="Stopped"||session.startsWith("Disconnected")||session.startsWith("PermissionDenied")){voiceSessionActive=true;requestPermissionsIfNeeded()}
+        if(session=="Stopped"||session.startsWith("Disconnected")||session.startsWith("PermissionDenied")){consecutiveRecognitionMisses=0;voiceSessionActive=true;requestPermissionsIfNeeded()}
         else status.text="Start is available only from Stopped or Disconnected."
     }
     private fun pauseSession(){
         if(voiceSessionActive){cancelAutomaticListening();voiceSessionActive=false;if(::speechInput.isInitialized)speechInput.stop();session="Paused";renderStatus()}
         else status.text="Pause is available only during an active session."
     }
-    private fun resumeSession(){if(session=="Paused"||session.startsWith("Paused ·")){voiceSessionActive=true;requestPermissionsIfNeeded()}else status.text="Resume is available only from Paused."}
+    private fun resumeSession(){if(session=="Paused"||session.startsWith("Paused ·")){consecutiveRecognitionMisses=0;voiceSessionActive=true;requestPermissionsIfNeeded()}else status.text="Resume is available only from Paused."}
     private fun requestPermissionsIfNeeded(){
         val missing=buildList{
             if(ContextCompat.checkSelfPermission(this@MainActivity,Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)add(Manifest.permission.RECORD_AUDIO)
@@ -321,14 +322,28 @@ class MainActivity : ComponentActivity() {
     }
     private fun startListeningAgain(){
         if(session=="Stopped"||session=="Paused"||session.startsWith("Paused ·"))status.text="Start or resume the listening session first."
-        else requestPermissionsIfNeeded()
+        else {consecutiveRecognitionMisses=0;cancelAutomaticListening();requestPermissionsIfNeeded()}
     }
     private fun onSpeechEvent(event:SpeechInputEvent){
         when(event){
             SpeechInputEvent.Ready->{session="Listening";renderStatus()}
             SpeechInputEvent.SpeechStarted->status.text="Speech detected · waiting for final transcript"
             is SpeechInputEvent.Transcript->{transcript.setText(event.text);propose()}
-            is SpeechInputEvent.Failure->{session="Recognition error · ${event.label} · typed fallback available";renderStatus();when(event.code){SpeechRecognizer.ERROR_NO_MATCH->scheduleAutomaticListening(VoiceRearmReason.NO_MATCH);SpeechRecognizer.ERROR_SPEECH_TIMEOUT->scheduleAutomaticListening(VoiceRearmReason.SPEECH_TIMEOUT)}}
+            is SpeechInputEvent.Failure->{
+                when(event.code){
+                    SpeechRecognizer.ERROR_NO_MATCH->{consecutiveRecognitionMisses++;session=recognitionFailureStatus("No speech match",VoiceRearmReason.NO_MATCH);renderStatus();scheduleAutomaticListening(VoiceRearmReason.NO_MATCH)}
+                    SpeechRecognizer.ERROR_SPEECH_TIMEOUT->{consecutiveRecognitionMisses++;session=recognitionFailureStatus("Speech timeout",VoiceRearmReason.SPEECH_TIMEOUT);renderStatus();scheduleAutomaticListening(VoiceRearmReason.SPEECH_TIMEOUT)}
+                    else->{session="Recognition error · ${event.label} · typed fallback available";renderStatus()}
+                }
+            }
+        }
+    }
+    private fun recognitionFailureStatus(label:String,reason:VoiceRearmReason):String{
+        val delay=VoiceCounterSessionPolicy.rearmDelayMs(voiceSessionActive,autoListenAfterReview,reason,consecutiveRecognitionMisses)
+        return when{
+            delay!=null->"$label · next separate capture in ${delay/1000}s; typed fallback available"
+            autoListenAfterReview&&VoiceCounterSessionPolicy.retriesExhausted(consecutiveRecognitionMisses)->"Ready · repeated recognition misses; automatic listening paused · tap Listen or type"
+            else->"$label · tap Listen or type"
         }
     }
     private fun propose(){
@@ -356,19 +371,20 @@ class MainActivity : ComponentActivity() {
         commitPending(commandId,command)
     }
     private fun commitPending(commandId:String,command:ProposedCommand){
-        status.text=model.apply(commandId,command);pending=null
+        status.text=model.apply(commandId,command);pending=null;consecutiveRecognitionMisses=0
         session="Ready · review result; next capture is optional";renderOrders();scheduleAutomaticListening(VoiceRearmReason.REVIEW_APPLIED)
     }
     private fun rejectPending(){
         if(pending==null){status.text="No proposed command to reject.";return}
-        pending=null;pendingId="";session="Ready · tap Listen for next command"
+        pending=null;pendingId="";consecutiveRecognitionMisses=0;session="Ready · tap Listen for next command"
         status.text="Proposed command rejected; no business data changed.";scheduleAutomaticListening(VoiceRearmReason.REVIEW_REJECTED)
     }
     private fun scheduleAutomaticListening(reason:VoiceRearmReason){
         cancelAutomaticListening()
-        if(!VoiceCounterSessionPolicy.shouldRearm(voiceSessionActive,autoListenAfterReview,reason))return
+        val delay=VoiceCounterSessionPolicy.rearmDelayMs(voiceSessionActive,autoListenAfterReview,reason,consecutiveRecognitionMisses)
+        if(delay==null)return
         pendingRearmReason=reason
-        speechHandler.postDelayed(restartUtterance,650L)
+        speechHandler.postDelayed(restartUtterance,delay)
     }
     private fun cancelAutomaticListening(){speechHandler.removeCallbacks(restartUtterance)}
     private fun confirmCancelNewest(){

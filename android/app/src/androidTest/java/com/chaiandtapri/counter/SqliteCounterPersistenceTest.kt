@@ -1781,9 +1781,11 @@ class SqliteCounterPersistenceTest {
         val pendingField = MainActivity::class.java.getDeclaredField("pending").apply { isAccessible = true }
         val modelField = MainActivity::class.java.getDeclaredField("model").apply { isAccessible = true }
         val activeField = MainActivity::class.java.getDeclaredField("voiceSessionActive").apply { isAccessible = true }
+        val sessionField = MainActivity::class.java.getDeclaredField("session").apply { isAccessible = true }
         val autoControlField = MainActivity::class.java.getDeclaredField("autoListenControl").apply { isAccessible = true }
         val handlerField = MainActivity::class.java.getDeclaredField("speechHandler").apply { isAccessible = true }
         val runnableField = MainActivity::class.java.getDeclaredField("restartUtterance").apply { isAccessible = true }
+        val speechEvent = MainActivity::class.java.getDeclaredMethod("onSpeechEvent", SpeechInputEvent::class.java).apply { isAccessible = true }
         val propose = MainActivity::class.java.getDeclaredMethod("propose").apply { isAccessible = true }
         val apply = MainActivity::class.java.getDeclaredMethod("applyPending").apply { isAccessible = true }
         val stop = MainActivity::class.java.getDeclaredMethod("stopSession", String::class.java).apply { isAccessible = true }
@@ -1813,6 +1815,16 @@ class SqliteCounterPersistenceTest {
                 assertFalse("Stop must cancel the scheduled next utterance", (handlerField.get(activity) as Handler).hasCallbacks(runnableField.get(activity) as Runnable))
                 assertFalse("Stop must close the operator session", activeField.getBoolean(activity))
                 assertEquals("Stop must not duplicate the accepted order", 1, (modelField.get(activity) as CounterModel).allOrders().size)
+
+                activeField.setBoolean(activity, true)
+                repeat(3) { speechEvent.invoke(activity, SpeechInputEvent.Failure(android.speech.SpeechRecognizer.ERROR_NO_MATCH, "No speech match")) }
+                assertTrue("The third consecutive miss may schedule one delayed retry", (handlerField.get(activity) as Handler).hasCallbacks(runnableField.get(activity) as Runnable))
+                assertTrue("The third retry's delay must be clear in the status", (sessionField.get(activity) as String).contains("next separate capture in 4s"))
+                speechEvent.invoke(activity, SpeechInputEvent.Failure(android.speech.SpeechRecognizer.ERROR_NO_MATCH, "No speech match"))
+                assertFalse("A fourth consecutive miss must stop automatic capture", (handlerField.get(activity) as Handler).hasCallbacks(runnableField.get(activity) as Runnable))
+                assertTrue("The UI must explain the retry cap", (sessionField.get(activity) as String).contains("automatic listening paused"))
+                stop.invoke(activity, "Stopped")
+                assertEquals("Recognition misses must not create business records", 1, (modelField.get(activity) as CounterModel).allOrders().size)
             }
         } finally {
             instrumentation.runOnMainSync { activity.finish(); LocalSessionState.clear() }

@@ -20,3 +20,7 @@ This is repeated single-utterance capture, not uninterrupted or background conti
 No physical microphone, headset input source, background service, genuinely continuous recognition, noisy-counter accuracy, battery endurance, or field behavior was tested. Re-arming after no-match/timeout is an opt-in retry, not a command result. The proposal still requires explicit Apply/Reject, and the normal typed/touch fallback remains available.
 
 Evidence: `android/app/build/outputs/androidTest-results/connected/debug/TEST-Tapri_Recovery_Isolated(AVD) - 17.xml` (focused one-test API 37 report). Kotlin JVM XML reports are under `android/app/build/test-results/testDebugUnitTest/`.
+
+## Superseding retry qualification — 3 December 2026
+
+Automatic no-match and timeout retries are now bounded and use 1/2/4-second backoff for the first three consecutive misses. The fourth miss stops automatic capture; reviewed Apply/Reject and explicit Listen/Start/Resume reset the count. The current-source focused API 37 test passed 1/1, Kotlin JVM passed 109/109, and APK/lint tasks passed (0 lint errors / 202 warnings). See [current bounded-retry report](CT-07-BOUNDED-REARM-REPORT-2026-12-03.md). The complete Android regression and physical voice qualification were not run for this change.
