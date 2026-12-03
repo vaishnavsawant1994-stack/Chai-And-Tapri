@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Accept Business Owner Invitation — Chai And Tapri OS</title>
+    <link rel="stylesheet" href="/owner/styles.css">
+    <script type="module" src="/owner/accept-owner-invitation.js"></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="masthead"><div class="brand-mark" aria-hidden="true">चाय</div><div><p class="eyebrow">CHAI AND TAPRI OS</p><h1>Accept owner invitation</h1></div></header>
+      <section class="panel login-panel">
+        <p class="muted">Use the one-time secret provided through a trusted channel. The invited email is not independently verified. Existing accounts enter their current password; new accounts choose a password of at least 12 characters. After accepting, sign in with that account.</p>
+        <form id="accept-owner-invitation-form" autocomplete="off">
+          <label>One-time invitation secret<input id="invitation-token" type="text" required minlength="43" maxlength="43" spellcheck="false" autocomplete="off"></label>
+          <label>Display name (required for a new account)<input id="display-name" type="text" minlength="2" maxlength="100" autocomplete="name"></label>
+          <label>Current password or new account password<input id="invitation-password" type="password" required minlength="12" maxlength="256" autocomplete="current-password"></label>
+          <label>Device label<input id="device-label" type="text" required maxlength="80" value="Owner dashboard device" autocomplete="off"></label>
+          <button id="accept-owner-invitation-submit" class="primary" type="submit">Accept invitation</button>
+        </form>
+        <p id="accept-owner-invitation-status" class="status" role="status" aria-live="polite"></p>
+        <section id="accepted-owner-invitation-result" class="panel hidden" aria-live="polite">
+          <h2>Business owner access is ready</h2>
+          <p>Save the shop and device IDs for sign-in. They identify the registered location and device; they are not credentials.</p>
+          <dl><dt>Shop ID</dt><dd><code id="accepted-shop-id"></code></dd><dt>Device ID</dt><dd><code id="accepted-device-id"></code></dd></dl>
+          <a id="owner-sign-in-link" class="primary button-link" href="/owner/">Continue to owner sign in</a>
+        </section>
+      </section>
+    </main>
+  </body>
+</html>

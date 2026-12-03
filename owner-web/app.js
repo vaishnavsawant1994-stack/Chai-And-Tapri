@@ -6,6 +6,9 @@ import { formatQuantity } from './quantity-format.mjs';
   const loginPanel = $('login-panel');
   const dashboardPanel = $('dashboard-panel');
   const connection = $('connection-state');
+  const loginParams = new URLSearchParams(window.location.search);
+  if (loginParams.has('shopId')) $('shop-id').value = loginParams.get('shopId').slice(0, 36);
+  if (loginParams.has('deviceId')) $('device-id').value = loginParams.get('deviceId').slice(0, 36);
   let session = null;
   let activeShopId = null;
   let activeView = 'overview';
@@ -794,10 +797,45 @@ import { formatQuantity } from './quantity-format.mjs';
       $('branch-rows').replaceChildren(...rows);
       $('branches-evidence').textContent = result.evidence.limitation;
       setStatus($('branches-status'), `${result.branches.length} branch(es) in this business.`, 'success');
+      await loadBusinessOwnerInvitations(result.branches);
     } catch (error) {
       setStatus($('branches-status'), showError(error), 'error');
       if (/unauthorized|shop_access_denied|owner_access_required|business_owner_access_required/.test(showError(error))) signOutLocally();
     } finally { $('refresh-button').disabled = false; }
+  }
+
+  async function loadBusinessOwnerInvitations(branches = []) {
+    if (!session || !activeShopId) return;
+    try {
+      const result = await request(`/v1/dashboard/owner-invitations?shopId=${encodeURIComponent(activeShopId)}`, {
+        headers: { authorization: `Bearer ${session.token}` }
+      });
+      const names = new Map(branches.map((branch) => [branch.shopId, branch.displayName]));
+      const rows = result.invitations.map((invitation) => {
+        const row = document.createElement('tr');
+        appendCell(row, invitation.email); appendCell(row, names.get(invitation.shopId) ?? invitation.shopId);
+        appendCell(row, invitation.state); appendCell(row, new Date(invitation.expiresAt).toLocaleString());
+        const action = document.createElement('td');
+        if (invitation.state === 'pending') action.append(actionButton('Revoke', async () => {
+          if (!confirm(`Revoke the owner invitation for ${invitation.email}?`)) return;
+          try {
+            await request(`/v1/dashboard/owner-invitations/${encodeURIComponent(invitation.invitationId)}?shopId=${encodeURIComponent(activeShopId)}`, {
+              method: 'DELETE', headers: { authorization: `Bearer ${session.token}` }
+            });
+            setStatus($('business-owner-invitations-status'), 'Invitation revoked.', 'success');
+            await loadBusinessOwnerInvitations(branches);
+          } catch (error) { setStatus($('business-owner-invitations-status'), showError(error), 'error'); }
+        }, true));
+        else action.textContent = '—';
+        row.append(action); return row;
+      });
+      if (!rows.length) { const row = document.createElement('tr'); const empty = appendCell(row, 'No business owner invitations.'); empty.colSpan = 5; empty.className = 'empty-row'; rows.push(row); }
+      $('business-owner-invitation-rows').replaceChildren(...rows);
+      setStatus($('business-owner-invitations-status'), `${result.invitations.length} invitation record(s). Raw secrets are never listed.`, 'success');
+    } catch (error) {
+      setStatus($('business-owner-invitations-status'), showError(error), 'error');
+      if (/unauthorized|shop_access_denied|business_owner_access_required/.test(showError(error))) signOutLocally();
+    }
   }
 
   function signOutLocally() {
@@ -806,6 +844,8 @@ import { formatQuantity } from './quantity-format.mjs';
     reportSnapshots.clear();
     $('staff-invite-token').textContent = '';
     $('staff-invite-result').classList.add('hidden');
+    $('business-owner-invite-token').textContent = '';
+    $('business-owner-invite-result').classList.add('hidden');
     $('branch-create-result').classList.add('hidden');
     $('created-branch-shop-id').textContent = '';
     $('created-branch-device-id').textContent = '';
@@ -900,6 +940,33 @@ import { formatQuantity } from './quantity-format.mjs';
   $('shifts-tab').addEventListener('click', () => { setView('shifts'); loadShifts(); });
   $('staff-tab').addEventListener('click', () => { setView('staff'); loadStaff(); });
   $('branches-tab').addEventListener('click', () => { setView('branches'); loadBranches(); });
+  $('business-owner-invite-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!session || !activeShopId) return;
+    const button = $('business-owner-invite-submit'); button.disabled = true;
+    $('business-owner-invite-token').textContent = '';
+    $('business-owner-invite-result').classList.add('hidden');
+    setStatus($('business-owner-invite-status'), 'Creating one-time owner invitation…');
+    try {
+      const result = await request('/v1/dashboard/owner-invitations', {
+        method: 'POST', headers: { authorization: `Bearer ${session.token}` },
+        body: JSON.stringify({ shopId: activeShopId, email: $('business-owner-invite-email').value.trim() })
+      });
+      $('business-owner-invite-email').value = '';
+      $('business-owner-invite-token').textContent = result.invitationToken;
+      $('business-owner-invite-limits').textContent = `${result.evidence} Expires ${new Date(result.expiresAt).toLocaleString()}. Accept at /owner/accept-owner-invitation.`;
+      $('business-owner-invite-result').classList.remove('hidden');
+      setStatus($('business-owner-invite-status'), `Owner invitation created for ${result.email}. Save the secret now; it is shown only once.`, 'success');
+      await loadBusinessOwnerInvitations();
+    } catch (error) { setStatus($('business-owner-invite-status'), showError(error), 'error'); }
+    finally { button.disabled = false; }
+  });
+  $('business-owner-invite-copy').addEventListener('click', async () => {
+    const secret = $('business-owner-invite-token').textContent;
+    if (!secret) return;
+    try { await navigator.clipboard.writeText(secret); setStatus($('business-owner-invite-status'), 'One-time secret copied. Share it only through a trusted channel.', 'success'); }
+    catch { const selection = window.getSelection(); const range = document.createRange(); range.selectNodeContents($('business-owner-invite-token')); selection.removeAllRanges(); selection.addRange(range); setStatus($('business-owner-invite-status'), 'Secret selected. Copy it manually and share it through a trusted channel.', 'neutral'); }
+  });
   $('branch-create-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!session || !activeShopId) return;

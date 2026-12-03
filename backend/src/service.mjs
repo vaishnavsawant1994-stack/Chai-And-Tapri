@@ -817,6 +817,154 @@ export class SyncService {
     });
   }
 
+  async businessOwnerInvitations(actor) {
+    requireOwner(actor);
+    const { rows } = await withTransaction(this.pool, async (c) => {
+      await c.query("SELECT set_config('app.current_shop',$1,true)", [actor.shop_id]);
+      await c.query("SELECT set_config('app.current_business',$1,true)", [actor.business_id]);
+      await c.query("SELECT set_config('app.current_user',$1,true)", [actor.user_id]);
+      const owner = await c.query(`SELECT 1 FROM business_memberships WHERE business_id=$1 AND user_id=$2 AND role='owner'`, [actor.business_id, actor.user_id]);
+      if (!owner.rowCount) throw new ApiError(403, 'business_owner_access_required');
+      return c.query(`SELECT invitation_id,shop_id,email,invited_by,created_at,expires_at,revoked_at,accepted_at,accepted_user_id
+        FROM business_owner_invitations WHERE business_id=$1 ORDER BY created_at DESC LIMIT 100`, [actor.business_id]);
+    });
+    return { businessId: actor.business_id, invitations: rows.map((row) => ({
+      invitationId: row.invitation_id, shopId: row.shop_id, email: row.email, invitedBy: row.invited_by,
+      createdAt: row.created_at, expiresAt: row.expires_at, revokedAt: row.revoked_at, acceptedAt: row.accepted_at,
+      acceptedUserId: row.accepted_user_id,
+      state: row.revoked_at ? 'revoked' : row.accepted_at ? 'accepted' : new Date(row.expires_at) <= new Date() ? 'expired' : 'pending'
+    })), evidence: 'Owner invitations grant access across the business. Raw tokens are returned only at creation and stored as hashes; invited email ownership is not verified.' };
+  }
+
+  async createBusinessOwnerInvitation(actor, { email }) {
+    requireOwner(actor);
+    email = String(email ?? '').trim().toLowerCase();
+    if (!validEmail(email)) throw new ApiError(400, 'invalid_business_owner_invitation');
+    const rawToken = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + 24 * 3_600_000);
+    const row = await withTransaction(this.pool, async (c) => {
+      await c.query("SELECT set_config('app.current_shop',$1,true)", [actor.shop_id]);
+      await c.query("SELECT set_config('app.current_business',$1,true)", [actor.business_id]);
+      await c.query("SELECT set_config('app.current_user',$1,true)", [actor.user_id]);
+      await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`${actor.business_id}:${email}`]);
+      const owner = await c.query(`SELECT 1 FROM business_memberships WHERE business_id=$1 AND user_id=$2 AND role='owner'`, [actor.business_id, actor.user_id]);
+      if (!owner.rowCount) throw new ApiError(403, 'business_owner_access_required');
+      const branch = await c.query('SELECT 1 FROM shops WHERE business_id=$1 AND shop_id=$2 AND archived_at IS NULL', [actor.business_id, actor.shop_id]);
+      if (!branch.rowCount) throw new ApiError(409, 'business_invitation_branch_unavailable');
+      const retired = await c.query(`UPDATE business_owner_invitations SET revoked_at=now()
+        WHERE business_id=$1 AND email=$2 AND accepted_at IS NULL AND revoked_at IS NULL RETURNING invitation_id`, [actor.business_id,email]);
+      for (const old of retired.rows) await c.query(`INSERT INTO business_branch_audit(business_id,shop_id,actor_user_id,action,details)
+        VALUES($1,$2,$3,'owner_invitation_revoked',$4::jsonb)`, [actor.business_id,actor.shop_id,actor.user_id,JSON.stringify({invitationId:old.invitation_id})]);
+      const pending = await c.query(`SELECT count(*)::integer AS count FROM business_owner_invitations
+        WHERE business_id=$1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at>now()`, [actor.business_id]);
+      if (pending.rows[0].count >= 50) throw new ApiError(429, 'too_many_pending_business_owner_invitations');
+      const inserted = await c.query(`INSERT INTO business_owner_invitations(business_id,shop_id,email,token_hash,invited_by,expires_at)
+        VALUES($1,$2,$3,$4,$5,$6) RETURNING invitation_id,created_at,expires_at`,
+      [actor.business_id,actor.shop_id,email,hash(rawToken),actor.user_id,expiresAt]);
+      await c.query(`INSERT INTO business_branch_audit(business_id,shop_id,actor_user_id,action,details)
+        VALUES($1,$2,$3,'owner_invitation_created',$4::jsonb)`,
+      [actor.business_id,actor.shop_id,actor.user_id,JSON.stringify({invitationId:inserted.rows[0].invitation_id})]);
+      return inserted.rows[0];
+    });
+    return { invitationId:row.invitation_id,businessId:actor.business_id,shopId:actor.shop_id,email,
+      createdAt:row.created_at,expiresAt:row.expires_at,invitationToken:rawToken,
+      evidence:'Share the one-time secret through a trusted channel. It expires in 24 hours. The invited email is not verified.' };
+  }
+
+  async revokeBusinessOwnerInvitation(actor, invitationId) {
+    requireOwner(actor);
+    if (!UUID.test(invitationId ?? '')) throw new ApiError(400, 'invalid_business_owner_invitation');
+    return withTransaction(this.pool, async (c) => {
+      await c.query("SELECT set_config('app.current_shop',$1,true)", [actor.shop_id]);
+      await c.query("SELECT set_config('app.current_business',$1,true)", [actor.business_id]);
+      await c.query("SELECT set_config('app.current_user',$1,true)", [actor.user_id]);
+      const owner = await c.query(`SELECT 1 FROM business_memberships WHERE business_id=$1 AND user_id=$2 AND role='owner'`, [actor.business_id,actor.user_id]);
+      if (!owner.rowCount) throw new ApiError(403, 'business_owner_access_required');
+      const invite = await c.query(`UPDATE business_owner_invitations SET revoked_at=now()
+        WHERE invitation_id=$1 AND business_id=$2 AND revoked_at IS NULL AND accepted_at IS NULL RETURNING invitation_id`,
+      [invitationId,actor.business_id]);
+      if (!invite.rowCount) throw new ApiError(404, 'business_owner_invitation_not_found');
+      await c.query(`INSERT INTO business_branch_audit(business_id,shop_id,actor_user_id,action,details)
+        VALUES($1,$2,$3,'owner_invitation_revoked',$4::jsonb)`, [actor.business_id,actor.shop_id,actor.user_id,JSON.stringify({invitationId})]);
+      return { invitationId,state:'revoked' };
+    });
+  }
+
+  async acceptBusinessOwnerInvitation({ invitationToken, displayName, password, deviceId, deviceLabel }) {
+    if (typeof invitationToken !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(invitationToken) ||
+        typeof password !== 'string' || password.length < 12 || password.length > 256 ||
+        typeof displayName !== 'string' || displayName.trim().length > 100 ||
+        typeof deviceLabel !== 'string' || deviceLabel.trim().length < 1 || deviceLabel.trim().length > 80 || !UUID.test(deviceId ?? '')) {
+      throw new ApiError(400, 'invalid_business_owner_invitation');
+    }
+    const result = await withTransaction(this.pool, async (c) => {
+      const tokenHash = hash(invitationToken);
+      await c.query("SELECT set_config('app.business_owner_invitation_hash',$1,true)", [tokenHash.toString('hex')]);
+      const found = await c.query(`SELECT invitation_id,business_id,shop_id,email,invited_by,expires_at,revoked_at,accepted_at
+        FROM business_owner_invitations WHERE token_hash=$1`, [tokenHash]);
+      if (!found.rowCount) throw new ApiError(401, 'invalid_business_owner_invitation');
+      const candidate = found.rows[0];
+      await c.query("SELECT set_config('app.current_business',$1,true)", [candidate.business_id]);
+      await c.query("SELECT set_config('app.current_shop',$1,true)", [candidate.shop_id]);
+      await c.query("SELECT set_config('app.current_user',$1,true)", [candidate.invited_by]);
+      const locked = await c.query(`SELECT invitation_id,business_id,shop_id,email,invited_by,expires_at,revoked_at,accepted_at
+        FROM business_owner_invitations WHERE invitation_id=$1 FOR UPDATE`, [candidate.invitation_id]);
+      const invitation = locked.rows[0];
+      const inviter = await c.query(`SELECT 1 FROM business_memberships WHERE business_id=$1 AND user_id=$2 AND role='owner'`, [invitation.business_id,invitation.invited_by]);
+      const branch = await c.query('SELECT 1 FROM shops WHERE business_id=$1 AND shop_id=$2 AND archived_at IS NULL', [invitation.business_id,invitation.shop_id]);
+      if (!inviter.rowCount || !branch.rowCount || invitation.revoked_at || invitation.accepted_at || new Date(invitation.expires_at) <= new Date()) {
+        throw new ApiError(401, 'invalid_business_owner_invitation');
+      }
+      const existing = await c.query(`SELECT user_id,display_name,password_salt,password_hash,password_parameters,disabled_at
+        FROM users WHERE email=$1`, [invitation.email]);
+      let userId; let userName;
+      if (existing.rowCount) {
+        const user = existing.rows[0];
+        if (user.disabled_at) throw new ApiError(403, 'business_owner_account_unavailable');
+        const params = user.password_parameters;
+        const candidateHash = await scrypt(password,user.password_salt,params.keyLength,{N:params.N,r:params.r,p:params.p,maxmem:64*1024*1024});
+        if (!timingSafeEqual(candidateHash,user.password_hash)) throw new ApiError(401, 'invalid_business_owner_credentials');
+        userId=user.user_id; userName=user.display_name;
+      } else {
+        if (displayName.trim().length < 2) throw new ApiError(400, 'business_owner_display_name_required');
+        const salt=randomBytes(16);
+        const passwordHash=await scrypt(password,salt,64,{N:16384,r:8,p:1,maxmem:64*1024*1024});
+        const created=await c.query(`INSERT INTO users(email,display_name,password_salt,password_hash,password_parameters)
+          VALUES($1,$2,$3,$4,$5) RETURNING user_id,display_name`,
+        [invitation.email,displayName.trim(),salt,passwordHash,{algorithm:'scrypt',N:16384,r:8,p:1,keyLength:64}]);
+        userId=created.rows[0].user_id; userName=created.rows[0].display_name;
+      }
+      await c.query("SELECT set_config('app.current_user',$1,true)", [userId]);
+      if ((await c.query('SELECT 1 FROM business_memberships WHERE business_id=$1 AND user_id=$2',[invitation.business_id,userId])).rowCount) {
+        throw new ApiError(409, 'business_owner_already_member');
+      }
+      const shops=await c.query('SELECT shop_id FROM shops WHERE business_id=$1 ORDER BY shop_id',[invitation.business_id]);
+      for (const shop of shops.rows) {
+        await c.query("SELECT set_config('app.current_shop',$1,true)", [shop.shop_id]);
+        const member=await c.query('SELECT role FROM shop_memberships WHERE business_id=$1 AND shop_id=$2 AND user_id=$3',
+          [invitation.business_id,shop.shop_id,userId]);
+        if (member.rowCount && member.rows[0].role!=='owner') throw new ApiError(409, 'existing_business_staff_membership');
+      }
+      await c.query("INSERT INTO business_memberships(business_id,user_id,role) VALUES($1,$2,'owner')", [invitation.business_id,userId]);
+      for (const shop of shops.rows) {
+        await c.query("SELECT set_config('app.current_shop',$1,true)", [shop.shop_id]);
+        await c.query(`INSERT INTO shop_memberships(business_id,shop_id,user_id,role) VALUES($1,$2,$3,'owner')
+          ON CONFLICT (business_id,shop_id,user_id) DO NOTHING`, [invitation.business_id,shop.shop_id,userId]);
+      }
+      await c.query("SELECT set_config('app.current_shop',$1,true)", [invitation.shop_id]);
+      const device=await c.query(`INSERT INTO devices(device_id,business_id,shop_id,label,registered_by)
+        VALUES($1,$2,$3,$4,$5) ON CONFLICT(shop_id,device_id) DO NOTHING RETURNING device_id`,
+      [deviceId,invitation.business_id,invitation.shop_id,deviceLabel.trim(),userId]);
+      if (!device.rowCount) throw new ApiError(409, 'business_owner_device_already_registered');
+      await c.query('UPDATE business_owner_invitations SET accepted_at=now(),accepted_user_id=$2 WHERE invitation_id=$1', [invitation.invitation_id,userId]);
+      await c.query(`INSERT INTO business_branch_audit(business_id,shop_id,actor_user_id,action,details)
+        VALUES($1,$2,$3,'owner_invitation_accepted',$4::jsonb)`,
+      [invitation.business_id,invitation.shop_id,userId,JSON.stringify({invitationId:invitation.invitation_id})]);
+      return { userId,displayName:userName,businessId:invitation.business_id,shopId:invitation.shop_id,role:'owner',deviceId };
+    });
+    return result;
+  }
+
   async shopOwnerInsights(actor) {
     if (actor.role !== 'owner') throw new ApiError(403, 'owner_access_required');
     return withTransaction(this.pool, async (c) => {

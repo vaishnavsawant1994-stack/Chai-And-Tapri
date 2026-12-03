@@ -1,3 +1,6 @@
+## OW-15 business owner invitations continuation — 3 December 2026
+
+Added business-scoped owner invitation creation, listing, revocation and one-time acceptance with an owner-web workflow. Migration 010 stores only token hashes and applies forced RLS. Acceptance validates existing credentials or creates a new account, transactionally adds business/branch owner memberships, registers a device and appends an audit event. Invitation email is not verified; raw secrets are manually shared and expire after 24 hours. Local backend run: 37 passed, 0 failed, 9 PostgreSQL-dependent skipped; dashboard route/static checks, JS syntax and diff check passed. PostgreSQL acceptance/RLS integration remains unqualified because Docker Desktop PostgreSQL was unavailable. Browser visuals, independent security review, deployment, Android and hardware gates remain open. See [OW-15 report](OW-15-BUSINESS-OWNER-INVITATIONS-REPORT-2026-12-03.md).
 # Chai And Tapri OS — Progress Addendum
 
 **Updated:** 26 November 2026

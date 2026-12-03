@@ -27,6 +27,7 @@
           </div>
         </div>
         <p class="muted">Use the owner account and registered shop/device IDs from your Chai And Tapri sync setup. This page does not save your password or session token.</p>
+        <p class="muted">Received a business owner invitation? <a href="/owner/accept-owner-invitation">Accept it here</a>.</p>
         <form id="login-form" autocomplete="on">
           <label>Email address<input id="email" name="email" type="email" autocomplete="username" required maxlength="254"></label>
           <label>Password<input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
@@ -271,6 +272,25 @@
             <p id="branches-status" class="status" role="status" aria-live="polite"></p>
           </section>
           <section class="panel evidence-panel"><h3>Current scope</h3><p id="branches-evidence" class="scope-note"></p></section>
+          <section class="panel" aria-labelledby="owner-invite-heading">
+            <h3 id="owner-invite-heading">Invite a business owner</h3>
+            <p class="muted">A business owner invitation grants owner access across this business. Verify the recipient through a trusted channel; email ownership is not verified.</p>
+            <form id="business-owner-invite-form">
+              <label>Account email<input id="business-owner-invite-email" type="email" required maxlength="254" autocomplete="off"></label>
+              <button id="business-owner-invite-submit" class="primary" type="submit">Create owner invitation</button>
+            </form>
+            <p id="business-owner-invite-status" class="status" role="status" aria-live="polite"></p>
+            <div id="business-owner-invite-result" class="invite-result hidden" aria-live="polite">
+              <strong>One-time invitation secret</strong><code id="business-owner-invite-token"></code>
+              <p id="business-owner-invite-limits" class="muted"></p>
+              <button id="business-owner-invite-copy" class="secondary" type="button">Copy secret</button>
+            </div>
+          </section>
+          <section class="panel evidence-panel" aria-labelledby="owner-invitations-heading">
+            <h3 id="owner-invitations-heading">Business owner invitations</h3>
+            <div class="table-wrap"><table><thead><tr><th scope="col">Email (unverified)</th><th scope="col">Branch</th><th scope="col">State</th><th scope="col">Expires</th><th scope="col">Action</th></tr></thead><tbody id="business-owner-invitation-rows"></tbody></table></div>
+            <p id="business-owner-invitations-status" class="status" role="status" aria-live="polite"></p>
+          </section>
         </section>
       </section>
       <footer><span>Warm Tea Theme</span><span>Financial figures are shown with their evidence and sync limits.</span></footer>

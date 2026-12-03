@@ -18,15 +18,63 @@ async function cleanupEnrollment(pool, enrollment) {
     await c.query('DELETE FROM sync_events WHERE business_id=$1',[enrollment.businessId]);
     await c.query('DELETE FROM shop_staff_audit WHERE business_id=$1',[enrollment.businessId]);
     await c.query('DELETE FROM staff_invitations WHERE business_id=$1',[enrollment.businessId]);
+    await c.query('DELETE FROM business_owner_invitations WHERE business_id=$1',[enrollment.businessId]);
     await c.query('DELETE FROM business_branch_audit WHERE business_id=$1',[enrollment.businessId]);
     await c.query('DELETE FROM shop_memberships WHERE business_id=$1',[enrollment.businessId]);
     await c.query('DELETE FROM devices WHERE business_id=$1',[enrollment.businessId]);
     await c.query('DELETE FROM shops WHERE business_id=$1',[enrollment.businessId]);
+    const owners = await c.query('SELECT user_id FROM business_memberships WHERE business_id=$1',[enrollment.businessId]);
     await c.query('DELETE FROM business_memberships WHERE business_id=$1',[enrollment.businessId]);
     await c.query('DELETE FROM businesses WHERE business_id=$1',[enrollment.businessId]);
+    for (const owner of owners.rows) await c.query('DELETE FROM users WHERE user_id=$1',[owner.user_id]);
     await c.query('DELETE FROM users WHERE user_id=$1',[enrollment.userId]);
   });
 }
+
+test('business owner invitations are one-time, business-scoped, audited, and establish a usable owner account', { skip: !connection }, async () => {
+  const pool=createPool(connection); const admin=createAdminPool(); const service=new SyncService(pool); const suffix=randomUUID();
+  let enrollment; let server;
+  try {
+    enrollment=await service.register({email:`inviter-${suffix}@example.test`,password:'Synthetic-Only-Password-2026!',displayName:'Synthetic Inviter',businessName:'Synthetic Business',shopName:'Synthetic Shop',deviceId:randomUUID(),deviceLabel:'Owner Device'});
+    const actor=await service.authenticate(enrollment.token,enrollment.shopId);
+    const created=await service.createBusinessOwnerInvitation(actor,{email:`invitee-${suffix}@example.test`});
+    assert.match(created.invitationToken,/^[A-Za-z0-9_-]{43}$/);
+    const listed=await service.businessOwnerInvitations(actor);
+    assert.equal(listed.invitations.length,1); assert.equal(listed.invitations[0].state,'pending');
+    assert.equal(Object.hasOwn(listed.invitations[0],'invitationToken'),false);
+    const accept={invitationToken:created.invitationToken,displayName:'Synthetic Invitee',password:'Synthetic-Invitee-Password-2026!',deviceId:randomUUID(),deviceLabel:'Invitee Laptop'};
+    const accepted=await service.acceptBusinessOwnerInvitation(accept);
+    assert.equal(accepted.role,'owner'); assert.equal(accepted.shopId,enrollment.shopId);
+    const inviteeLogin=await service.login({email:`invitee-${suffix}@example.test`,password:accept.password,shopId:enrollment.shopId,deviceId:accept.deviceId});
+    assert.equal(inviteeLogin.role,'owner');
+    const inviteeActor=await service.authenticate(inviteeLogin.token,enrollment.shopId);
+    assert.equal(inviteeActor.user_id,accepted.userId);
+    await assert.rejects(service.acceptBusinessOwnerInvitation({...accept,deviceId:randomUUID()}),(error)=>error instanceof ApiError&&error.code==='invalid_business_owner_invitation');
+    const acceptedListing=await service.businessOwnerInvitations(actor);
+    assert.equal(acceptedListing.invitations[0].state,'accepted');
+    const second=await service.createBusinessOwnerInvitation(actor,{email:`revoked-${suffix}@example.test`});
+    await service.revokeBusinessOwnerInvitation(actor,second.invitationId);
+    await assert.rejects(service.acceptBusinessOwnerInvitation({...accept,invitationToken:second.invitationToken,deviceId:randomUUID()}),(error)=>error instanceof ApiError&&error.code==='invalid_business_owner_invitation');
+    const audit=await withTransaction(pool,async(c)=>{
+      await c.query("SELECT set_config('app.current_business',$1,true)",[enrollment.businessId]);
+      await c.query("SELECT set_config('app.current_user',$1,true)",[enrollment.userId]);
+      return c.query("SELECT action FROM business_branch_audit WHERE business_id=$1 AND action LIKE 'owner_invitation_%' ORDER BY created_at",[enrollment.businessId]);
+    });
+    assert.deepEqual(audit.rows.map((event)=>event.action),['owner_invitation_created','owner_invitation_created','owner_invitation_revoked']);
+    const acceptanceAudit=await withTransaction(pool,async(c)=>{
+      await c.query("SELECT set_config('app.current_business',$1,true)",[enrollment.businessId]);
+      await c.query("SELECT set_config('app.current_user',$1,true)",[accepted.userId]);
+      return c.query("SELECT action FROM business_branch_audit WHERE business_id=$1 AND action LIKE 'owner_invitation_%'",[enrollment.businessId]);
+    });
+    assert.deepEqual(acceptanceAudit.rows.map((event)=>event.action),['owner_invitation_accepted']);
+    server=createApiServer(service); await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const acceptResponse=await fetch(`http://127.0.0.1:${server.address().port}/v1/dashboard/owner-invitations/accept`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({extra:'rejected'})});
+    assert.equal(acceptResponse.status,400);
+  } finally {
+    if(server) await new Promise(resolve=>server.close(resolve));
+    await cleanupEnrollment(admin,enrollment); await pool.end(); await admin.end();
+  }
+});
 test('authenticated tenant sync journal preserves idempotency and exposes revision conflicts', { skip: !connection }, async () => {
   const pool=createPool(connection); const admin=createAdminPool(); const service=new SyncService(pool);
   const suffix=randomUUID(); const deviceId=randomUUID();

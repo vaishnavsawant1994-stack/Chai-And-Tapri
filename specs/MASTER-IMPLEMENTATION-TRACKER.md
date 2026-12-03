@@ -1,3 +1,6 @@
+## OW-15 business-owner invitations — 3 December 2026
+
+Implemented the owner-side invite/list/revoke lifecycle and public invite acceptance page. One-time 256-bit secrets are returned only at creation; migration 010 stores hashes, expires invitations after 24 hours, applies forced RLS and adds audited lifecycle actions. Acceptance requires password proof for an existing account or creates a new account, grants business/branch owner memberships and registers a device in one transaction. The new owner must perform a normal sign-in; email ownership is not verified. Local backend Node: 37 pass, 9 PostgreSQL skips, 0 fail; route/static and syntax checks pass. PostgreSQL/RLS integration remains pending because the local database engine is unavailable. See [OW-15 report](OW-15-BUSINESS-OWNER-INVITATIONS-REPORT-2026-12-03.md). This does not complete owner account security, the owner dashboard, multi-branch consolidation, or the six-wave product.
 # Chai And Tapri OS â€” Master Implementation Tracker
 
 ## Baseline verification — 26 November 2026

@@ -518,6 +518,10 @@ test('owner overview route requires authentication and serves only owner static 
     async shopStaffInvitations(actor) { return { shopId: actor.shop_id, invitations: [] }; },
     async shopStaffAudit(actor) { return { shopId: actor.shop_id, events: [] }; },
     async ownerBranches(actor) { return { businessId: actor.business_id, branches: [{ shopId: actor.shop_id, displayName: 'Synthetic Tapri', current: true, archived: false, archivedAt: null, serverRevision: 0, createdAt: '2026-11-26T00:00:00Z', devices: [] }], evidence: { limitation: 'separate branch session required' } }; },
+    async businessOwnerInvitations(actor) { return { businessId: actor.business_id, invitations: [] }; },
+    async createBusinessOwnerInvitation(actor, body) { return { invitationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', email: body.email, invitationToken: 'x'.repeat(43) }; },
+    async revokeBusinessOwnerInvitation(actor, invitationId) { return { invitationId, state: 'revoked' }; },
+    async acceptBusinessOwnerInvitation(body) { return { businessId: 'business-1', shopId: 'shop-1', role: 'owner', deviceId: body.deviceId }; },
     async createBusinessBranch(actor, body) { return { businessId: actor.business_id, branch: { shopId: 'shop-2', displayName: body.displayName, current: false, serverRevision: 0, createdAt: '2026-11-26T00:00:00Z' }, deviceId: 'device-2' }; },
     async renameBusinessBranch(actor, body) { return { shopId: body.targetShopId, displayName: body.displayName.trim(), state: 'renamed' }; },
     async setBusinessBranchArchived(actor, body) { return { shopId: body.targetShopId, displayName: body.expectedName, state: body.archived ? 'archived' : 'restored', revokedSessionCount: body.archived ? 1 : 0 }; },
@@ -570,6 +574,12 @@ test('owner overview route requires authentication and serves only owner static 
   assert.match(pageText, /id="branches-view"/);
   assert.match(pageText, /id="branch-create-form"/);
   assert.match(pageText, /id="branch-rows"/);
+  assert.match(pageText, /id="business-owner-invite-form"/);
+  assert.match(pageText, /id="business-owner-invitation-rows"/);
+  const acceptPage = await fetch(`${base}/owner/accept-owner-invitation`);
+  assert.equal(acceptPage.status, 200);
+  assert.match(await acceptPage.text(), /id="accept-owner-invitation-form"/);
+  assert.equal((await fetch(`${base}/owner/accept-owner-invitation.js`)).status, 200);
   assert.match(pageText, /id="audit-rows"/);
   assert.match(pageText, /id="export-report-button"/);
   assert.match(pageText, /id="insights-view"/);
@@ -603,6 +613,8 @@ test('owner overview route requires authentication and serves only owner static 
   assert.match(scriptText, /\/v1\/dashboard\/branches\/\$\{action\}/);
   assert.match(scriptText, /Archived · sign-in disabled/);
   assert.match(scriptText, /branch-create-form/);
+  assert.match(scriptText, /\/v1\/dashboard\/owner-invitations/);
+  assert.match(scriptText, /business-owner-invite-form/);
   assert.match(scriptText, /device\.revoked \? 'revoked' : 'active'/);
   assert.match(scriptText, /one-time staff invitation/i);
   assert.match(scriptText, /buildOwnerReportCsv/);
@@ -698,6 +710,22 @@ test('owner overview route requires authentication and serves only owner static 
   const branches = await fetch(`${base}/v1/dashboard/branches?shopId=shop-1`, { headers: { authorization: 'Bearer owner-token' } });
   assert.equal(branches.status, 200);
   assert.equal((await branches.json()).branches[0].current, true);
+  assert.equal((await fetch(`${base}/v1/dashboard/owner-invitations?shopId=shop-1`)).status, 401);
+  const ownerInvitations = await fetch(`${base}/v1/dashboard/owner-invitations?shopId=shop-1`, { headers: { authorization: 'Bearer owner-token' } });
+  assert.equal(ownerInvitations.status, 200);
+  assert.deepEqual((await ownerInvitations.json()).invitations, []);
+  const createdOwnerInvitation = await fetch(`${base}/v1/dashboard/owner-invitations`, { method: 'POST', headers: { authorization: 'Bearer owner-token', 'content-type': 'application/json' }, body: JSON.stringify({ shopId: 'shop-1', email: 'owner2@example.test' }) });
+  assert.equal(createdOwnerInvitation.status, 201);
+  assert.equal((await createdOwnerInvitation.json()).invitationToken.length, 43);
+  const badOwnerInvitationShape = await fetch(`${base}/v1/dashboard/owner-invitations`, { method: 'POST', headers: { authorization: 'Bearer owner-token', 'content-type': 'application/json' }, body: JSON.stringify({ shopId: 'shop-1', email: 'owner2@example.test', role: 'superuser' }) });
+  assert.equal(badOwnerInvitationShape.status, 400);
+  const acceptedOwner = await fetch(`${base}/v1/dashboard/owner-invitations/accept`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ unexpected: true }) });
+  assert.equal(acceptedOwner.status, 400);
+  const acceptedOwnerGood = await fetch(`${base}/v1/dashboard/owner-invitations/accept`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ invitationToken: 'x'.repeat(43), displayName: 'Invitee', password: 'Synthetic-Password-2026!', deviceId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', deviceLabel: 'Invitee device' }) });
+  assert.equal(acceptedOwnerGood.status, 201);
+  assert.equal((await acceptedOwnerGood.json()).role, 'owner');
+  const revokedOwnerInvitation = await fetch(`${base}/v1/dashboard/owner-invitations/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa?shopId=shop-1`, { method: 'DELETE', headers: { authorization: 'Bearer owner-token' } });
+  assert.equal(revokedOwnerInvitation.status, 200);
   const branchCreated = await fetch(`${base}/v1/dashboard/branches`, { method: 'POST', headers: { authorization: 'Bearer owner-token', 'content-type': 'application/json' }, body: JSON.stringify({ shopId: 'shop-1', displayName: 'Second Shop', deviceLabel: 'Owner device' }) });
   assert.equal(branchCreated.status, 201);
   assert.equal((await branchCreated.json()).deviceId, 'device-2');
@@ -731,6 +759,6 @@ test('owner overview route requires authentication and serves only owner static 
   assert.equal((await createdInvite.json()).invitationToken.length, 43);
   const invalidInviteShape = await fetch(`${base}/v1/staff/invitations`, { method: 'POST', headers: { authorization: 'Bearer owner-token', 'content-type': 'application/json' }, body: JSON.stringify({ shopId: 'shop-1', email: 'staff@example.test', role: 'owner', permission: 'all' }) });
   assert.equal(invalidInviteShape.status, 400);
-  assert.equal(calls.length, 38);
+  assert.equal(calls.length, 42);
   assert.ok(calls.every((call) => call.shopId === 'shop-1'));
 });

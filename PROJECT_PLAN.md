@@ -1,3 +1,6 @@
+## 3 December 2026 — OW-15 business owner invitations
+
+Added business-scoped owner invitation issue/list/revoke/accept workflows, migration 010, runtime grants, and owner-web create/list/revoke plus acceptance pages. Secrets are one-time, expire after 24 hours, and are stored only as hashes. Acceptance is atomic for business/branch owner membership, device registration and audit; the recipient must complete normal sign-in. Verification: backend Node 37 pass / 9 PostgreSQL-dependent skips, route/static checks pass, JavaScript syntax and diff checks pass. PostgreSQL/RLS integration remains pending because the local PostgreSQL engine was unavailable. Browser visual, independent security, hardware, field and deployment gates remain open. See [OW-15 report](specs/OW-15-BUSINESS-OWNER-INVITATIONS-REPORT-2026-12-03.md).
 # Chai And Tapri OS
 
 ## 26 November 2026 — owner branch lifecycle continuation

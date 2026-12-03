@@ -8,6 +8,9 @@ const hasExactKeys = (value, keys) => value !== null && typeof value === 'object
 const ownerAssets = new Map([
   ['/owner/', ['../../owner-web/index.html', 'text/html; charset=utf-8']],
   ['/owner/index.html', ['../../owner-web/index.html', 'text/html; charset=utf-8']],
+  ['/owner/accept-owner-invitation', ['../../owner-web/accept-owner-invitation.html', 'text/html; charset=utf-8']],
+  ['/owner/accept-owner-invitation.html', ['../../owner-web/accept-owner-invitation.html', 'text/html; charset=utf-8']],
+  ['/owner/accept-owner-invitation.js', ['../../owner-web/accept-owner-invitation.js', 'text/javascript; charset=utf-8']],
   ['/owner/app.js', ['../../owner-web/app.js', 'text/javascript; charset=utf-8']],
   ['/owner/report-export.mjs', ['../../owner-web/report-export.mjs', 'text/javascript; charset=utf-8']],
   ['/owner/quantity-format.mjs', ['../../owner-web/quantity-format.mjs', 'text/javascript; charset=utf-8']],
@@ -45,6 +48,11 @@ export function createApiServer(service) {
         const body=await readBody(req);
         if(!hasExactKeys(body,['invitationToken','displayName','password','deviceId','deviceLabel'])) throw new ApiError(400,'invalid_staff_invitation');
         return json(res,201,await service.acceptStaffInvitation(body));
+      }
+      if(req.method==='POST'&&url.pathname==='/v1/dashboard/owner-invitations/accept') {
+        const body=await readBody(req);
+        if(!hasExactKeys(body,['invitationToken','displayName','password','deviceId','deviceLabel'])) throw new ApiError(400,'invalid_business_owner_invitation');
+        return json(res,201,await service.acceptBusinessOwnerInvitation(body));
       }
       const token=(req.headers.authorization??'').replace(/^Bearer\s+/i,'');
       if(req.method==='POST'&&url.pathname==='/v1/logout') { await service.logout(token); return json(res,200,{status:'revoked'}); }
@@ -98,6 +106,21 @@ export function createApiServer(service) {
       if(req.method==='GET'&&url.pathname==='/v1/dashboard/branches') {
         const actor=await service.authenticate(token,url.searchParams.get('shopId'));
         return json(res,200,await service.ownerBranches(actor));
+      }
+      if(req.method==='GET'&&url.pathname==='/v1/dashboard/owner-invitations') {
+        const actor=await service.authenticate(token,url.searchParams.get('shopId'));
+        return json(res,200,await service.businessOwnerInvitations(actor));
+      }
+      if(req.method==='POST'&&url.pathname==='/v1/dashboard/owner-invitations') {
+        const body=await readBody(req);
+        if(!hasExactKeys(body,['shopId','email'])) throw new ApiError(400,'invalid_business_owner_invitation');
+        const actor=await service.authenticate(token,body.shopId);
+        return json(res,201,await service.createBusinessOwnerInvitation(actor,body));
+      }
+      const ownerInvitationMatch=url.pathname.match(/^\/v1\/dashboard\/owner-invitations\/([0-9a-f-]+)$/i);
+      if(ownerInvitationMatch&&req.method==='DELETE') {
+        const actor=await service.authenticate(token,url.searchParams.get('shopId'));
+        return json(res,200,await service.revokeBusinessOwnerInvitation(actor,ownerInvitationMatch[1]));
       }
       if(req.method==='POST'&&url.pathname==='/v1/dashboard/branches') {
         const body=await readBody(req);
