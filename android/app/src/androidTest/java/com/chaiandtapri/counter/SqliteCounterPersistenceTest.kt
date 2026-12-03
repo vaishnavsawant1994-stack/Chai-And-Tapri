@@ -4363,9 +4363,14 @@ class SqliteCounterPersistenceTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
-        val model = CounterModel(SqliteCounterPersistence(context))
+        val model = CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true)
+        assertTrue(model.saveProduct(TapriProduct("session_report_tea", "Session Report Tea", "Tea", 1500, true, true, true)).startsWith("Product saved"))
+        assertTrue(model.confirmOpeningStock("session_report_tea", 5, "synthetic date report", "session-report-stock").contains("5 units"))
         assertTrue(model.openCashDrawer(0, "session-report-open").contains("opened"))
-        assertTrue(model.closeCashDrawer(0, "session-report-close").contains("closed"))
+        assertTrue(model.quickSale(listOf("session_report_tea" to 1), "cash", commandId = "session-report-cash").startsWith("Quick sale"))
+        assertTrue(model.quickSale(listOf("session_report_tea" to 1), "upi_pending", commandId = "session-report-upi").startsWith("Quick sale"))
+        assertTrue(model.recordExpense("cleaning", 200, "cash", "synthetic soap", "session-report-expense").startsWith("Expense recorded"))
+        assertTrue(model.closeCashDrawer(1300, "session-report-close").contains("closed"))
         val closedAt = model.closedCashDrawerHistory().single().closedAt!!
         val expectedDate = java.time.Instant.ofEpochMilli(closedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
         model.close()
@@ -4385,6 +4390,17 @@ class SqliteCounterPersistenceTest {
             return found
         }
         try {
+            var dateSummaryVisible = false
+            repeat(100) {
+                val summary = findText("Recorded sales net of refunds: ₹30.00")
+                if (summary != null) dateSummaryVisible = true
+                if (dateSummaryVisible) return@repeat
+                Thread.sleep(100)
+            }
+            assertTrue("CT-28 should show the date-scoped net sale summary separately from drawer cash", dateSummaryVisible)
+            assertNotNull("Staff-declared cash collections should be labeled", findText("Cash collections on this date: ₹15.00 · staff-declared"))
+            assertNotNull("Pending UPI should remain unverified", findText("UPI due on orders created on this date: ₹15.00 · unverified"))
+            assertNotNull("Device-date expenses should be shown separately", findText("Expenses recorded on this date: ₹2.00"))
             var route: AccessibilityNodeInfo? = null
             repeat(100) {
                 route = findText("device-date report for session close")

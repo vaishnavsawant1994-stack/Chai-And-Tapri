@@ -2,7 +2,7 @@
 
 ## Current-source CT-28 → CT-29 workflow — 3 December 2026
 
-Closed drawer review now opens the CT-29 local report for that session's device-local close date. The report date is validated and the session record is not mutated. Focused API 37 UI instrumentation passed **1/1**; Kotlin/JVM **114/114**; `assembleDebug`, unit-test and lint tasks passed (0 lint errors / 213 warnings). Full Android and Node/backend suites were not rerun. This remains date-report navigation, not a calendar-day close or settlement reconciliation. See [route report](CT-28-29-SESSION-REPORT-ROUTE-2026-12-03.md).
+CT-28 now displays a device-date local ledger summary for net sales, staff-declared cash, pending UPI, refunds, expenses, and current receivables, then links to CT-29 for that session's local close date. The date projection is clearly separate from drawer cash reconciliation. Focused API 37 UI instrumentation passed **1/1**; Kotlin/JVM **114/114**; `assembleDebug`, unit-test and lint tasks passed (0 lint errors / 213 warnings). Full Android and Node/backend suites were not rerun. Date totals use device timestamps; this is not verified settlement or a completed calendar-day close. See [route report](CT-28-29-SESSION-REPORT-ROUTE-2026-12-03.md).
 
 ## Latest current-source regression — 3 December 2026
 

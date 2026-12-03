@@ -184,6 +184,30 @@ class DailyClosingActivity : ComponentActivity() {
         content.addView(label("Physical count: ${money(counted)}", 18f))
         content.addView(label(if (variance == 0L) "Cash difference: ${money(variance)} · matched" else "Cash difference: ${money(variance)} · unresolved", 18f))
 
+        session.closedAt?.let { closedAt ->
+            val date = java.time.Instant.ofEpochMilli(closedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            val products = current.products().associateBy { it.productId }
+            val report = DailyReportProjectionCalculator.calculate(
+                date = date,
+                zoneId = java.time.ZoneId.systemDefault(),
+                orders = current.allOrders(),
+                payments = current.paymentHistory(),
+                credits = current.customerCredits(),
+                expenses = current.expenseHistory(),
+                productNames = products.mapValues { it.value.name },
+                supplierPayablesPaise = current.suppliers().sumOf { current.supplierPayablePaise(it.supplierId) }
+            )
+            content.addView(label("Device-date activity · $date (separate from this drawer)", 18f))
+            content.addView(label("Recorded sales net of refunds: ${money(report.salesPaise)}", 15f))
+            content.addView(label("Cash collections on this date: ${money(report.cashCollectionsPaise)} · staff-declared", 15f))
+            content.addView(label("UPI due on orders created on this date: ${money(report.pendingUpiPaise)} · unverified", 15f))
+            content.addView(label("Refunds recorded on this date: ${money(report.refundsPaise)}", 15f))
+            content.addView(label("Expenses recorded on this date: ${money(report.expensesPaise)}", 15f))
+            content.addView(label("Current receivable for orders created on this date: ${money(report.receivablesPaise)}", 15f))
+            if (report.undatedRecords > 0) content.addView(label("Undated legacy records excluded: ${report.undatedRecords}", 14f))
+            content.addView(label("Device-clock date projection. This is not verified UPI settlement, profit, or a replacement for the counted cash-session reconciliation above.", 14f))
+        }
+
         content.addView(button("Export this closed session as CSV") {
             prepareSessionCsv(session.sessionId)
         })
