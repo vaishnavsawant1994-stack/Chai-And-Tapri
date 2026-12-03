@@ -1,5 +1,9 @@
 # Chai And Tapri OS — Project Progress Audit
 
+## 4 December 2026 verification note
+
+A current-source full Android instrumentation attempt stalled before producing JUnit output because the isolated emulator's ADB shell did not respond. It was stopped and is **incomplete**, with no pass/fail count. Latest focused recovery-secret instrumentation remains 1/1, Kotlin/JVM 114/114, APK/lint passed, and CI run [47168787690](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47168787690) passed its configured backend, prototype and Android JVM/build/lint jobs. The earlier 161/161 complete run remains valid for the source tested at that time, but it predates commit `64418f6`. See [4 Dec attempt report](ANDROID-REGRESSION-ATTEMPT-2026-12-04-ADB-HANG.md). The emulator suite must be rerun once ADB responds.
+
 ## Current-source CAT-051B secret cleanup — 3 December 2026
 
 Restore and backup verification now erase supplied recovery-secret arrays even if maintenance admission is interrupted before their callbacks execute. API 37 focused test **1/1** passed; Kotlin/JVM **114/114**; unit-test/build/lint passed (0 lint errors / 213 warnings). Full Android and Node/backend suites were not rerun. This does not establish physical memory erasure, key-loss/power-loss recovery, or independent security review. See [report](CAT-051B-RECOVERY-SECRET-CLEANUP-REPORT-2026-12-03.md).
