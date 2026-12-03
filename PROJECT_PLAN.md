@@ -1355,3 +1355,7 @@ Added `.github/workflows/ci.yml` for prototype tests, PostgreSQL 17 backend test
 ## 26 November 2026 — OW-14 archive/restore update
 
 OW-14 adds audited replacement-device registration, branch rename, and reversible archive/restore. Migration 009 adds archive state and audit events; archive retains records, ends sessions, and blocks sign-in until restored. The current and last active branch are protected. The restricted-role PostgreSQL backend suite passed **45/45**, 0 skipped, on migrations 001–009. Browser visual authorization remains pending. See [OW-14 report](specs/OW-14-BRANCH-MANAGEMENT-REPORT-2026-11-26.md). This does not establish branch consolidation, transfers, owner invitations, or production readiness.
+
+## 3 December 2026 — OW-15 owner-invitation CI qualification
+
+Owner invitation and acceptance completed the PostgreSQL-backed test path after fixing the membership conflict target to the actual `(shop_id, user_id)` key. GitHub Actions run [47099607178](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47099607178) passed backend/PostgreSQL **46/46**, prototype **52/52**, and Android JVM/build/lint tasks. Hosted Android instrumentation was not run. OW-15 remains unqualified for visual, email-verification/delivery, independent security, physical-device and production behavior. See [OW-15 report](specs/OW-15-BUSINESS-OWNER-INVITATIONS-REPORT-2026-12-03.md).
