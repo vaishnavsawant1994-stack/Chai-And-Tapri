@@ -25,3 +25,7 @@ The emulator log included a WindowManager transition-commit warning during one U
 ## Scope
 
 This regression verifies the tested Android prototype flows in the current source tree. It does not certify all 32 shopkeeper screens as complete or production-ready. CAT-051B hard power-loss, physical storage pressure, hardware Keystore failure and second-device/person recovery remain distinct open gates.
+
+## CT-12 follow-up — 3 December 2026
+
+After the 156-test run above, added the synthetic CT-12 pending-UPI amount-correction screen test. The full serial API 37 instrumentation suite was rerun on `Tapri_Recovery_Isolated`: **157/157 passed**, 0 failures, 0 errors, 0 skipped, in 15m23s. JUnit: `android/app/build/outputs/androidTest-results/connected/debug/TEST-Tapri_Recovery_Isolated(AVD) - 17.xml`. Kotlin/JVM: **106/106**. Prototype: **52/52**. Backend local tests: **39 passed, 10 PostgreSQL-dependent skipped, 0 failed**. `assembleDebug`, `assembleDebugAndroidTest`, and `lintDebug` passed; lint reported 0 errors / 201 warnings. This rerun qualifies only automated emulator flows in the current source; all limitations in the sections above remain.

@@ -916,6 +916,94 @@ class SqliteCounterPersistenceTest {
         }
     }
 
+    @Test fun pendingUpiRefundFromCt12CancelsAttemptWithoutInventingCashCollectionOrRefund() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        val seed = CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true)
+        val productSave = seed.saveProduct(TapriProduct("ct12_upi_refund_tea", "CT12 UPI Refund Tea", "Chai", 1200, priceConfirmed = true))
+        assertTrue("Unexpected product-save result: $productSave", productSave.contains("Product saved"))
+        assertTrue(seed.confirmOpeningStock("ct12_upi_refund_tea", 5, "synthetic pending UPI refund stock", "ct12-upi-refund-stock").contains("5 units"))
+        assertTrue(seed.quickSale(listOf("ct12_upi_refund_tea" to 1), "upi_pending", commandId = "ct12-upi-refund-sale").startsWith("Quick sale"))
+        val orderNumber = seed.allOrders().single().number
+        assertEquals(Payment.UPI_PENDING, seed.allOrders().single().payment)
+        seed.close()
+        LocalSessionState.establishStaff("ct12-upi-manager", "Synthetic UPI Refund Manager", StaffRole.MANAGER)
+
+        val activity = instrumentation.startActivitySync(Intent(context, RefundCorrectionActivity::class.java)
+            .putExtra(RefundCorrectionActivity.EXTRA_ORDER_NUMBER, orderNumber)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            fun findNode(predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? {
+                fun visit(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+                    if (node == null) return null
+                    if (predicate(node)) return node
+                    for (index in 0 until node.childCount) visit(node.getChild(index))?.let { return it }
+                    return null
+                }
+                return visit(instrumentation.uiAutomation.rootInActiveWindow)
+            }
+            fun awaitNode(predicate: (AccessibilityNodeInfo) -> Boolean, description: String): AccessibilityNodeInfo {
+                repeat(100) {
+                    findNode(predicate)?.let { return it }
+                    Thread.sleep(100)
+                }
+                throw AssertionError("CT-12 control not found: $description")
+            }
+            fun click(prefix: String) {
+                val node = awaitNode({ it.text?.toString()?.startsWith(prefix, ignoreCase = true) == true }, prefix)
+                var target: AccessibilityNodeInfo? = node
+                while (target != null) {
+                    if (target.isClickable && target.isEnabled && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+                    target = target.parent
+                }
+                throw AssertionError("CT-12 control was not clickable: $prefix")
+            }
+            click("Goodwill / amount correction")
+            val amount = awaitNode({ it.hintText?.toString()?.startsWith("Amount in") == true }, "amount entry")
+            assertTrue(amount.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            assertTrue(amount.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "12.00")
+            }))
+            val reason = awaitNode({ it.hintText?.toString() == "Required correction reason" }, "correction reason")
+            assertTrue(reason.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            assertTrue(reason.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Cancel uncollected UPI order")
+            }))
+            instrumentation.runOnMainSync {
+                val manager = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                manager.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+            }
+            instrumentation.waitForIdleSync()
+            val cashConfirmation = awaitNode({ it.text?.toString()?.startsWith("I confirm any cash refund") == true }, "cash refund confirmation")
+            assertFalse("An uncollected UPI attempt must not request cash payout confirmation", cashConfirmation.isChecked)
+            click("Review")
+            click("Record audited correction")
+            awaitNode({ it.text?.toString()?.contains("refunded ₹12.00") == true }, "refreshed refunded order")
+
+            val reopened = CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true)
+            val order = reopened.allOrders().single { it.number == orderNumber }
+            assertEquals(1200, order.refundedPaise)
+            assertEquals(0, order.paidPaise)
+            assertEquals(0, order.duePaise)
+            assertEquals(Payment.CANCELLED, order.payment)
+            assertEquals(1200, reopened.paymentHistory().single { it.orderNumber == orderNumber && it.kind == "payment_attempt" }.amountPaise)
+            assertEquals("pending", reopened.paymentHistory().single { it.orderNumber == orderNumber && it.kind == "payment_attempt" }.status)
+            assertTrue(reopened.paymentHistory().any { it.orderNumber == orderNumber && it.kind == "payment_attempt_cancelled" && it.status == "cancelled" && it.amountPaise == 0 })
+            assertTrue(reopened.paymentHistory().none { it.orderNumber == orderNumber && it.amountPaise > 0 && it.status in setOf("staff_declared", "verified") })
+            assertTrue(reopened.paymentHistory().none { it.orderNumber == orderNumber && it.kind == "cash_refund" })
+            assertTrue(reopened.paymentHistory().none { it.orderNumber == orderNumber && it.kind == "credit_reversal" })
+            assertEquals(4, reopened.stockLevels()["ct12_upi_refund_tea"])
+            assertTrue(reopened.stockMovements().none { it.reason == "refund_restock" })
+            assertTrue(reopened.auditEvents().any { it.contains("Cancel uncollected UPI order") && it.contains("uncollected=1200p") })
+            reopened.close()
+        } finally {
+            instrumentation.runOnMainSync { activity.finish(); LocalSessionState.clear() }
+            Thread.sleep(250)
+            context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        }
+    }
+
     @Test fun salesHistorySearchFiltersPersistedOrdersAndPaymentStatesWithoutMutation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
