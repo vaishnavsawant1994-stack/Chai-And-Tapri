@@ -13,6 +13,7 @@ Dashboard fetches now capture the current owner-session object, shop ID and a mo
 Backend test command: `npm test` from `backend/`.
 
 - Current-source backend run: **49 tests, 39 passed, 0 failed, 10 PostgreSQL-dependent integration tests skipped** because the local `DATABASE_URL`/test database was not configured.
+- GitHub Actions run [47108350145](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47108350145) completed successfully on the implementation commit: browser prototype, restricted-role PostgreSQL backend suite, Android JVM/build/lint jobs all passed. The workflow does not run Android emulator instrumentation or a browser visual review.
 - Export serializer tests verify Unicode/UTF-8 BOM, negative numeric values, formula-prefix neutralization in headers/metadata/metric/table cells, commas, quotes, newlines, and invalid row rejection.
 - Existing dashboard HTTP/static tests verify owner API authentication and serving of the export module.
 
