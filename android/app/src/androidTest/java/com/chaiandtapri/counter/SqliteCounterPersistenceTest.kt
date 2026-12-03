@@ -6355,6 +6355,7 @@ class SqliteCounterPersistenceTest {
                 }))
                 clickCustomer("Record repayment")
                 assertNotNull("A repayment should display its allocation receipt", awaitCustomerNode(prefix = "Repayment recorded"))
+                assertNotNull("Receipt should identify the saved customer by name", awaitCustomerNode(containsText = "Customer: Ravi"))
                 assertNotNull("Receipt should retain explicit UPI evidence limits", awaitCustomerNode(containsText = "Staff-declared UPI"))
                 assertNotNull("Receipt should identify the credit order allocation", awaitCustomerNode(containsText = "Order #12: ₹4.00"))
                 clickCustomer("Done")

@@ -184,7 +184,8 @@ class CustomerCreditActivity : Activity() {
                     val result = current?.repayCredit(customerId, paise, commandId, method)
                     val receipt = if (result?.contains("allocated") == true) {
                         val payment = current?.paymentHistory()?.firstOrNull { it.entryId == commandId }
-                        payment?.let { CustomerRepaymentReceipt.create(customerId, before, current?.customerCredits().orEmpty(), it) }
+                        val displayName = current?.customerProfiles()?.firstOrNull { it.customerId == customerId }?.displayName
+                        payment?.let { CustomerRepaymentReceipt.create(customerId, before, current?.customerCredits().orEmpty(), it, displayName) }
                     } else null
                     render()
                     content.addView(label(result ?: "Repayment was not recorded.", 14f), 1)
