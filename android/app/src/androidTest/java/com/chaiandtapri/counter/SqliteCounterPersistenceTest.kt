@@ -706,6 +706,63 @@ class SqliteCounterPersistenceTest {
         instrumentation.runOnMainSync { activity.finish() }
     }
 
+    @Test fun devicePermissionsScreenRefreshesAfterRuntimePermissionGrant() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val audio = Manifest.permission.RECORD_AUDIO
+        val bluetooth = Manifest.permission.BLUETOOTH_CONNECT
+        runCatching { instrumentation.uiAutomation.revokeRuntimePermission(context.packageName, audio) }
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            runCatching { instrumentation.uiAutomation.revokeRuntimePermission(context.packageName, bluetooth) }
+        }
+        context.getSharedPreferences("ct04_permission_history", Context.MODE_PRIVATE).edit().clear().commit()
+        val activity = instrumentation.startActivitySync(Intent(context, DevicePermissionsActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val request = mutableListOf<Button>()
+        fun collectButtons(view: View) {
+            if (view is Button && view.text.toString().contains("Request optional voice permissions")) request += view
+            if (view is ViewGroup) for (index in 0 until view.childCount) collectButtons(view.getChildAt(index))
+        }
+        instrumentation.runOnMainSync { collectButtons(activity.findViewById(android.R.id.content)) }
+        assertEquals("Permission request control should be present", 1, request.size)
+        instrumentation.runOnMainSync { request.single().performClick() }
+
+        fun findAndClickGrant(root: AccessibilityNodeInfo?): Boolean {
+            if (root == null) return false
+            val label = root.text?.toString()?.trim().orEmpty()
+            val isGrant = label == "While using the app" || label == "Allow" || label == "Allow while using the app"
+            if (isGrant && root.isEnabled && root.isClickable) return root.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            for (index in 0 until root.childCount) if (findAndClickGrant(root.getChild(index))) return true
+            return false
+        }
+
+        val deadline = System.currentTimeMillis() + 15_000
+        while (System.currentTimeMillis() < deadline) {
+            val audioGranted = context.checkSelfPermission(audio) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            val bluetoothGranted = android.os.Build.VERSION.SDK_INT < 31 ||
+                context.checkSelfPermission(bluetooth) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (audioGranted && bluetoothGranted) break
+            val root = instrumentation.uiAutomation.rootInActiveWindow
+            findAndClickGrant(root)
+            root?.recycle()
+            Thread.sleep(250)
+        }
+        assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(audio))
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(bluetooth))
+        }
+        Thread.sleep(1_000)
+        val strings = mutableListOf<String>()
+        fun collectText(view: View) {
+            if (view is TextView) strings += view.text.toString()
+            if (view is ViewGroup) for (index in 0 until view.childCount) collectText(view.getChildAt(index))
+        }
+        instrumentation.runOnMainSync { collectText(activity.findViewById(android.R.id.content)) }
+        assertTrue(strings.any { it.contains("Microphone · Granted") })
+        if (android.os.Build.VERSION.SDK_INT >= 31) assertTrue(strings.any { it.contains("Bluetooth route access · Granted") })
+        instrumentation.runOnMainSync { activity.finish() }
+    }
+
     @Test fun cloudSyncScreenIsOwnerGatedAndExplainsHttpsOutboxLimits() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

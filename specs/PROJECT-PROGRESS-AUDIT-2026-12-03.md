@@ -6,6 +6,10 @@ After the CT-03 background session-lock change, the full serial-pinned API 37 in
 
 The complete product remains in development. Physical Bluetooth and shop testing, independent security review, real cross-device recovery, full planned screen/module coverage, and production deployment remain unqualified. Node/backend tests were not rerun locally for this Android-only change.
 
+### CT-04 follow-up — runtime permission grant UI
+
+The new API 37 focused test `devicePermissionsScreenRefreshesAfterRuntimePermissionGrant` passed **1/1**. It tapped the CT-04 request control, accepted the microphone and Bluetooth system prompts, and verified the screen refreshed to show both permissions granted. The expanded suite now has one additional tested method; the full 161-test run above predates this test-only addition. Audio capture, Bluetooth microphone source, and physical device behavior remain unqualified. See [CT-04 report](CT-04-DEVICE-PERMISSIONS-REPORT.md).
+
 ## Current-source continuation — CAT-051B unreadable-store startup recovery — 3 December 2026
 
 Owner access now fails closed when encrypted storage cannot be opened: it shows recovery-only actions instead of first-owner enrollment, and a synthetic API 37 test verifies no session, no store overwrite and access to backup restore. Focused instrumentation **1/1**, Kotlin JVM **110/110**, APK builds PASS, lint **0 errors / 211 warnings**. Physical storage/key failures, cross-device/person recovery and independent security review remain open. Details: [report](CAT-051B-UNREADABLE-STORE-STARTUP-REPORT-2026-12-03.md).

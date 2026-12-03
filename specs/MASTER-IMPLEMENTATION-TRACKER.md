@@ -2,6 +2,10 @@
 
 The complete API 37 `Tapri_Recovery_Isolated` connected instrumentation suite passed **161/161**, 0 failures/errors/skips, including `returningAfterBackgroundTimeoutClearsSessionAndRoutesToLocalSignIn`. Kotlin/JVM **114/114**, APK assembly passed, and lint reported 0 errors / 213 warnings. GitHub Actions run [47144505234](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47144505234) passed the configured backend PostgreSQL, prototype and Android build/test/lint jobs. The serial test runner now works when invoked from the repository root; a root `--dry-run` verified task configuration. This only qualifies the tested emulator paths; Wave 1 physical/key-loss/hard-interruption/review gates and remaining Wave 2–6 scope remain open. See [regression report](ANDROID-REGRESSION-2026-12-03.md).
 
+## CT-04 runtime permission grant — focused API 37 verification — 3 December 2026
+
+Added a UI instrumentation case that opens Android's permission dialog from CT-04, grants microphone and Bluetooth access through the visible prompt, and confirms the page refreshes to Granted. Focused API 37 test passed **1/1**; this new test has not yet been included in a subsequent complete suite. This qualifies permission-result UI handling only, not microphone capture or Bluetooth audio routing. See [CT-04 report](CT-04-DEVICE-PERMISSIONS-REPORT.md).
+
 ## Android current-source regression — 3 December 2026
 
 Booted `Tapri_Recovery_Isolated` API 37 AVD with WHPX. `connectedDebugAndroidTest` completed with **156/156 passed, 0 failures/errors/skips** in 11m45s; 125 cases belong to `SqliteCounterPersistenceTest`. Local `testDebugUnitTest` passed **106/106**. JUnit and HTML evidence are documented in [Android regression report](ANDROID-REGRESSION-2026-12-03.md). A WindowManager transition warning occurred during UI execution, but the test run completed green. This does not qualify physical hardware, noisy-shop/field behavior, hard power-loss, or production readiness.
