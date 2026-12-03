@@ -228,6 +228,59 @@ class SqliteCounterPersistenceTest {
         }
     }
 
+    @Test fun unreadableEncryptedStoreOffersRecoveryWithoutOwnerEnrollmentOrDataReplacement() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        LocalSessionState.clear()
+        val database = context.getDatabasePath(SqliteCounterPersistence.DATABASE_NAME)
+        database.parentFile?.mkdirs()
+        val preservedBytes = "synthetic-corrupt-encrypted-store-preserve-me".toByteArray(Charsets.US_ASCII)
+        database.writeBytes(preservedBytes)
+        val originalBytes = database.readBytes()
+        val recoveryMonitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
+        var access: LocalAccessActivity? = null
+        var recovery: MainActivity? = null
+        try {
+            access = instrumentation.startActivitySync(Intent(context, LocalAccessActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as LocalAccessActivity
+            fun find(text: String? = null, hint: String? = null): AccessibilityNodeInfo? {
+                val root = instrumentation.uiAutomation.rootInActiveWindow ?: return null
+                fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                    if ((text != null && node.text?.toString()?.equals(text, true) == true) ||
+                        (hint != null && node.hintText?.toString()?.equals(hint, true) == true)) return node
+                    for (index in 0 until node.childCount) node.getChild(index)?.let { visit(it)?.let { found -> return found } }
+                    return null
+                }
+                return visit(root)
+            }
+            fun await(text: String? = null, hint: String? = null): AccessibilityNodeInfo {
+                repeat(120) { find(text, hint)?.let { return it }; Thread.sleep(100) }
+                throw AssertionError("Recovery-only access control not found: text=$text hint=$hint")
+            }
+            await(text = "Shop storage needs recovery")
+            assertNotNull("Recovery entry should be offered", find(text = "Backup & Recovery"))
+            assertNotNull("Retry should recheck the existing store", find(text = "Retry local storage"))
+            assertNull("Corrupt data must not be mistaken for first-run owner enrollment", find(text = "Create owner account"))
+            assertNull("Corrupt data must not be mistaken for an existing owner login", find(hint = "Owner username"))
+            assertTrue("No new owner session may be established", !LocalSessionState.authenticated)
+            assertTrue("The corrupt store must remain byte-for-byte preserved before recovery", database.readBytes().contentEquals(originalBytes))
+
+            assertTrue(await(text = "Backup & Recovery").performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            recovery = recoveryMonitor.waitForActivityWithTimeout(30_000) as? MainActivity
+            assertNotNull("Recovery should open without opening the unreadable shop database", recovery)
+            await(text = "Restore from backup")
+            assertNull("Recovery-only access cannot export the unreadable local store", find(text = "Create encrypted backup"))
+            assertTrue("Restore entry must preserve the corrupt source before a verified replacement", database.readBytes().contentEquals(originalBytes))
+        } finally {
+            instrumentation.removeMonitor(recoveryMonitor)
+            instrumentation.runOnMainSync { recovery?.finish(); access?.finish(); LocalSessionState.clear() }
+            Thread.sleep(250)
+            assertTrue("The startup path must not alter the damaged source file", database.readBytes().contentEquals(originalBytes))
+            context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        }
+    }
+
     @Test fun firstOwnerEnrollmentRoutesToShopSetup() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

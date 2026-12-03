@@ -1,5 +1,9 @@
 # Chai And Tapri OS — Project Progress Audit
 
+## Current-source continuation — CAT-051B unreadable-store startup recovery — 3 December 2026
+
+Owner access now fails closed when encrypted storage cannot be opened: it shows recovery-only actions instead of first-owner enrollment, and a synthetic API 37 test verifies no session, no store overwrite and access to backup restore. Focused instrumentation **1/1**, Kotlin JVM **110/110**, APK builds PASS, lint **0 errors / 211 warnings**. Physical storage/key failures, cross-device/person recovery and independent security review remain open. Details: [report](CAT-051B-UNREADABLE-STORE-STARTUP-REPORT-2026-12-03.md).
+
 ## Current-source continuation — CT-17/18 editable purchase-order drafts — 3 December 2026
 
 The Android Procurement workflow now permits revision-checked edits to unsent purchase-order drafts, with audit history and atomic SQLite line replacement. It does not change stock/payables or send a supplier order. Verification: prototype Node **52/52**, Kotlin JVM **110/110**, focused API 37 instrumentation **2/2**, APK tasks PASS, lint **0 errors / 211 warnings**. The full connected Android and backend suites were not rerun for this slice. See [report](CT-17-PURCHASE-ORDER-DRAFT-EDIT-REPORT-2026-12-03.md). The draft remains local-only and the broader project remains incomplete.

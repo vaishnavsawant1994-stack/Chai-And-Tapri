@@ -25,9 +25,30 @@ class LocalAccessActivity : Activity() {
         super.onCreate(savedInstanceState)
         showLoading()
         worker.execute {
-            val hasOwner = runCatching { LocalOwnerAuth.hasOwner(this) }.getOrDefault(false)
-            runOnUiThread { if (!isFinishing) buildScreen(hasOwner) }
+            val ownerCheck = runCatching { LocalOwnerAuth.hasOwner(this) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                ownerCheck.fold(::buildScreen, { showStorageRecoveryOnly() })
+            }
         }
+    }
+
+    /** An unreadable existing store is not equivalent to a first-run empty store. */
+    private fun showStorageRecoveryOnly() {
+        LocalSessionState.clear()
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 48, 28, 28) }
+        column.addView(TextView(this).apply { text = "Shop storage needs recovery"; textSize = 28f })
+        column.addView(TextView(this).apply {
+            text = "The encrypted local shop database could not be opened. No new owner account or empty shop was created. Use a trusted encrypted backup to recover, or preserve this device data and get support."
+            textSize = 15f; setPadding(0, 12, 0, 20)
+        })
+        column.addView(button("Backup & Recovery") {
+            startActivity(Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_OPEN_RECOVERY, true)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        })
+        column.addView(button("Retry local storage") { recreate() })
+        setContentView(ScrollView(this).apply { addView(column) })
     }
 
     private fun showLoading() {
