@@ -1367,3 +1367,7 @@ Added an owner-only Business settings view to read and rename the business and c
 ## 3 December 2026 — current-source Android emulator regression
 
 Booted `Tapri_Recovery_Isolated` API 37 using WHPX and reran the full current-source `connectedDebugAndroidTest`: **156/156 passed**, 0 failures/errors/skips in 11m45s. The current Kotlin/JVM suite passed **106/106**. JUnit, HTML, and scope limitations are in [Android regression report](specs/ANDROID-REGRESSION-2026-12-03.md). A WindowManager transition warning was logged during a UI transition, but the suite completed successfully. Physical Bluetooth, noisy counter/field use, independent security review, browser visual authorization and production release remain open.
+
+## 3 December 2026 â€” OW-15 report export and owner-session scope
+
+OW-15 remains a partial current-view CSV export, not a reconciled or statutory financial export. Current-source tests now exercise spreadsheet-formula neutralization, CSV quoting/newlines and owner-response scope across session, shop, token and generation changes. Owner dashboard responses from a stale authenticated context are discarded before view rendering, and export snapshots are bound to the active shop/session generation. Backend local run: 49 total, 39 passed, 10 PostgreSQL-dependent tests skipped, 0 failed; prototype remains 52/52. Browser visual/download qualification remains pending. See [OW-15 report](specs/OW-15-OWNER-REPORT-EXPORT-REPORT-2026-12-03.md).

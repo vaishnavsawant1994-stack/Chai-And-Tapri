@@ -14,6 +14,7 @@ const ownerAssets = new Map([
   ['/owner/app.js', ['../../owner-web/app.js', 'text/javascript; charset=utf-8']],
   ['/owner/report-export.mjs', ['../../owner-web/report-export.mjs', 'text/javascript; charset=utf-8']],
   ['/owner/quantity-format.mjs', ['../../owner-web/quantity-format.mjs', 'text/javascript; charset=utf-8']],
+  ['/owner/session-scope.mjs', ['../../owner-web/session-scope.mjs', 'text/javascript; charset=utf-8']],
   ['/owner/styles.css', ['../../owner-web/styles.css', 'text/css; charset=utf-8']]
 ]);
 async function serveOwnerAsset(path,res) {

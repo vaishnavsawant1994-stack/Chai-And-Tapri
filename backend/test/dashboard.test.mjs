@@ -7,6 +7,7 @@ import { authorizeProjectionForRole } from '../src/service.mjs';
 import { createApiServer } from '../src/http.mjs';
 import { SyncService } from '../src/service.mjs';
 import { buildOwnerReportCsv } from '../../owner-web/report-export.mjs';
+import { captureOwnerRequestScope, isOwnerRequestScopeCurrent } from '../../owner-web/session-scope.mjs';
 
 const row = (serverRevision, payload, receivedAt = new Date(`2026-11-01T10:00:${String(serverRevision).padStart(2, '0')}Z`)) => ({
   server_revision: serverRevision,
@@ -43,6 +44,16 @@ test('owner report CSV quotes delimiters and neutralizes formula prefixes in eve
   assert.ok(csv.includes('"tea, ""special""","\'@SUM(A1:A2)","plain text"'));
   assert.ok(csv.includes('"line one, line two"'));
   assert.ok(csv.includes('"line with ""quotes""\nand newline"'));
+});
+
+test('owner dashboard responses are scoped to the originating session, shop and generation', () => {
+  const session = { token: 'synthetic-owner-token' };
+  const scope = captureOwnerRequestScope({ session, authorization: 'Bearer synthetic-owner-token', shopId: 'shop-a', generation: 4 });
+  assert.ok(isOwnerRequestScopeCurrent(scope, { session, shopId: 'shop-a', generation: 4 }));
+  assert.equal(isOwnerRequestScopeCurrent(scope, { session: null, shopId: null, generation: 5 }), false);
+  assert.equal(isOwnerRequestScopeCurrent(scope, { session: { token: 'other-token' }, shopId: 'shop-b', generation: 5 }), false);
+  assert.equal(isOwnerRequestScopeCurrent(scope, { session, shopId: 'shop-b', generation: 4 }), false);
+  assert.equal(captureOwnerRequestScope({ session, authorization: 'Bearer different-token', shopId: 'shop-a', generation: 4 }), null);
 });
 
 test('owner audit history returns newest accepted-event metadata without payload identifiers or amounts', () => {
@@ -648,6 +659,10 @@ test('owner overview route requires authentication and serves only owner static 
   assert.equal(quantityFormatter.status, 200);
   assert.match(quantityFormatter.headers.get('content-type'), /javascript/);
   assert.match(await quantityFormatter.text(), /unit not reported/);
+  const sessionScope = await fetch(`${base}/owner/session-scope.mjs`);
+  assert.equal(sessionScope.status, 200);
+  assert.match(sessionScope.headers.get('content-type'), /javascript/);
+  assert.match(await sessionScope.text(), /isOwnerRequestScopeCurrent/);
 
   const denied = await fetch(`${base}/v1/dashboard/overview?shopId=shop-1`);
   assert.equal(denied.status, 401);

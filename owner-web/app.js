@@ -1,5 +1,6 @@
 import { buildOwnerReportCsv } from './report-export.mjs';
 import { formatQuantity } from './quantity-format.mjs';
+import { captureOwnerRequestScope, isOwnerRequestScopeCurrent, StaleOwnerResponseError } from './session-scope.mjs';
 
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -11,6 +12,7 @@ import { formatQuantity } from './quantity-format.mjs';
   if (loginParams.has('deviceId')) $('device-id').value = loginParams.get('deviceId').slice(0, 36);
   let session = null;
   let activeShopId = null;
+  let sessionGeneration = 0;
   let activeView = 'overview';
   let auditBeforeRevision = null;
   let conflictsBefore = null;
@@ -25,12 +27,16 @@ import { formatQuantity } from './quantity-format.mjs';
     element.dataset.state = state;
   };
   const request = async (url, options = {}) => {
+    const requestScope = captureOwnerRequestScope({ session, authorization: options.headers?.authorization, shopId: activeShopId, generation: sessionGeneration });
     const response = await fetch(url, {
       cache: 'no-store', credentials: 'same-origin', redirect: 'error',
       ...options,
       headers: { 'content-type': 'application/json', ...(options.headers ?? {}) }
     });
     const body = await response.json().catch(() => ({}));
+    if (requestScope && !isOwnerRequestScopeCurrent(requestScope, { session, shopId: activeShopId, generation: sessionGeneration })) {
+      throw new StaleOwnerResponseError();
+    }
     if (!response.ok) throw new Error(body.error ?? `Request failed (${response.status})`);
     return body;
   };
@@ -138,6 +144,8 @@ import { formatQuantity } from './quantity-format.mjs';
     const evidence = evidenceIds.flatMap((id) => [...$(id).querySelectorAll('li')].map((item) => item.textContent.trim()));
     reportSnapshots.set(view, {
       title,
+      shopId: activeShopId,
+      sessionGeneration,
       shopName: $('shop-name').textContent.trim(),
       scope: $(scopeId).textContent.trim(),
       loadedAt: new Date().toISOString(),
@@ -862,6 +870,7 @@ import { formatQuantity } from './quantity-format.mjs';
   }
 
   function signOutLocally() {
+    sessionGeneration += 1;
     session = null;
     activeShopId = null;
     configurationSnapshot = null;
@@ -932,7 +941,7 @@ import { formatQuantity } from './quantity-format.mjs';
   });
   $('export-report-button').addEventListener('click', () => {
     const report = reportSnapshots.get(activeView);
-    if (!report || !session) return;
+    if (!report || !session || report.shopId !== activeShopId || report.sessionGeneration !== sessionGeneration) return;
     const csv = buildOwnerReportCsv(report);
     const blobUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
