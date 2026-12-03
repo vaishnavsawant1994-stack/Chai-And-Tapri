@@ -1,5 +1,9 @@
 # Chai And Tapri OS — Project Progress Audit
 
+## Current-source continuation — CT-17/18 editable purchase-order drafts — 3 December 2026
+
+The Android Procurement workflow now permits revision-checked edits to unsent purchase-order drafts, with audit history and atomic SQLite line replacement. It does not change stock/payables or send a supplier order. Verification: prototype Node **52/52**, Kotlin JVM **110/110**, focused API 37 instrumentation **2/2**, APK tasks PASS, lint **0 errors / 211 warnings**. The full connected Android and backend suites were not rerun for this slice. See [report](CT-17-PURCHASE-ORDER-DRAFT-EDIT-REPORT-2026-12-03.md). The draft remains local-only and the broader project remains incomplete.
+
 **As of 3 December 2026** · Current-source continuation update
 
 This audit records the current verified CT-07 improvement and points to the current broader project status. It does not mark any of the six delivery waves or the complete product finished.

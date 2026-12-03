@@ -541,6 +541,50 @@ class CounterModel(private val persistence: CounterPersistence? = null, private 
         return createPurchaseOrderDraft(supplierId, baseQuantities, unitCostsPaise, purchaseOrderId, commandId, detail, expectedConversions)
     }
 
+    /** Replaces an unsent planning draft atomically; receipts, stock and supplier balances are untouched. */
+    fun updatePurchaseOrderDraft(
+        purchaseOrderId: String,
+        expectedRevision: Int,
+        supplierId: String,
+        quantities: Map<String, Int>,
+        unitCostsPaise: Map<String, Int>,
+        commandId: String = "purchase-order-edit-${java.util.UUID.randomUUID()}"
+    ): String {
+        barrierRejectionIfActive()?.let { return it }
+        if (persistence == null) return "Purchase orders require durable shop storage."
+        if (purchaseOrderId.isBlank() || commandId.isBlank()) return "Purchase order and command IDs are required. No order changed."
+        if (commandId in appliedCommandIds) return "Duplicate command ignored."
+        val index = purchaseOrderRecords.indexOfFirst { it.purchaseOrderId == purchaseOrderId }
+        if (index < 0) return "Purchase order was not found. No change made."
+        val previous = purchaseOrderRecords[index]
+        if (previous.revision != expectedRevision) return "Purchase order changed; refresh before editing it. No change made."
+        if (previous.status != PurchaseOrderStatus.DRAFT || purchaseOrderReceivedQuantities(purchaseOrderId).values.sum() > 0) {
+            return "Only an undelivered draft can be edited. No change made."
+        }
+        if (supplierRecords.none { it.supplierId == supplierId }) return "Choose an existing supplier. No change made."
+        if (quantities.isEmpty() || quantities.size !in 1..50 || quantities.keys != unitCostsPaise.keys) {
+            return "Add 1 to 50 products with matching quantity and estimated unit cost. No change made."
+        }
+        val products = (configuredProductsOrNull() ?: return maintenanceRejection()).associateBy { it.productId }
+        val lines = quantities.toSortedMap().map { (productId, quantity) ->
+            val product = products[productId]?.takeIf { it.active } ?: return "Active catalogue product $productId was not found. No change made."
+            val cost = unitCostsPaise[productId] ?: return "Estimated unit cost is missing. No change made."
+            if (quantity !in 1..100_000 || cost !in 1..50_000_000) return "Enter valid quantities and positive estimated costs. No change made."
+            PurchaseOrderDraftLine(productId, product.name, quantity, cost)
+        }
+        val total = lines.sumOf { it.lineCostPaise }
+        if (total !in 1..Int.MAX_VALUE.toLong()) return "Estimated order total is outside the supported range. No change made."
+        val updated = previous.copy(supplierId = supplierId, lines = lines, revision = previous.revision + 1)
+        if (updated.supplierId == previous.supplierId && updated.lines == previous.lines) return "Purchase order draft is unchanged. No record was created."
+        val before = mutationSnapshotOrNull() ?: return maintenanceRejection()
+        purchaseOrderRecords[index] = updated
+        val oldLines = previous.lines.joinToString(",") { "${it.productId}:${it.orderedQuantity}:${it.unitCostPaise}p" }
+        val newLines = updated.lines.joinToString(",") { "${it.productId}:${it.orderedQuantity}:${it.unitCostPaise}p" }
+        return commitMutation(before, commandId,
+            "Purchase order draft $purchaseOrderId updated; no stock or payable was changed.",
+            "purchase_order.draft_updated id=$purchaseOrderId revision=${updated.revision} supplier=${previous.supplierId}->$supplierId lines_before=$oldLines lines_after=$newLines estimated_total=${total}p")
+    }
+
     fun markPurchaseOrderSent(purchaseOrderId: String, expectedRevision: Int, commandId: String = "purchase-order-sent-${java.util.UUID.randomUUID()}"): String {
         if (persistence == null) return "Purchase orders require durable shop storage."
         if (commandId.isBlank()) return "Command ID is required. No change made."

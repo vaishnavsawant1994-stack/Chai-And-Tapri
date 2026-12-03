@@ -435,6 +435,59 @@ class CounterModelTest {
         assertTrue(model.auditEvents().any { it.contains("purchase_order.draft_saved") && it.contains("purchase_units=crate_water:2:crate:12:24:bottle") })
     }
 
+    @Test fun unsentPurchaseOrderDraftEditIsRevisionCheckedAuditedAndFinanciallyNeutral() {
+        val persistence = MemoryPersistence()
+        val model = CounterModel(persistence, requireConfiguredProducts = true)
+        val tea = TapriProduct("edit_tea", "Edit Tea", "Pantry", 1000, priceConfirmed = true)
+        val bun = TapriProduct("edit_bun", "Edit Bun", "Bakery", 3000, priceConfirmed = true)
+        val bread = TapriProduct("edit_bread", "Edit Bread", "Bakery", 2500, priceConfirmed = true)
+        listOf(tea, bun, bread).forEach { assertTrue(model.saveProduct(it).startsWith("Product saved")) }
+        listOf(tea, bun, bread).forEachIndexed { index, product ->
+            assertTrue(model.confirmOpeningStock(product.productId, 10, "purchase order edit fixture", "po-edit-stock-$index").contains("Opening stock"))
+        }
+        assertTrue(model.saveSupplier("edit_supplier_1", "Edit Supplier 1", "po-edit-supplier-1").startsWith("Supplier saved"))
+        assertTrue(model.saveSupplier("edit_supplier_2", "Edit Supplier 2", "po-edit-supplier-2").startsWith("Supplier saved"))
+        assertTrue(model.createPurchaseOrderDraft("edit_supplier_1", mapOf("edit_tea" to 5, "edit_bun" to 2), mapOf("edit_tea" to 1250, "edit_bun" to 300), "po-edit-1", "po-edit-create").startsWith("Purchase order draft"))
+        val original = model.purchaseOrderDrafts().single()
+        val stockBefore = model.stockLevels()
+        val movementsBefore = model.stockMovements()
+        val payableBefore = model.supplierPayablePaise("edit_supplier_1") + model.supplierPayablePaise("edit_supplier_2")
+
+        val updated = model.updatePurchaseOrderDraft("po-edit-1", 0, "edit_supplier_2",
+            mapOf("edit_tea" to 7, "edit_bread" to 3), mapOf("edit_tea" to 1000, "edit_bread" to 400), "po-edit-update")
+        assertTrue(updated.startsWith("Purchase order draft po-edit-1 updated"))
+        val edited = model.purchaseOrderDrafts().single()
+        assertEquals("edit_supplier_2", edited.supplierId)
+        assertEquals(1, edited.revision)
+        assertEquals(original.createdAtEpochMs, edited.createdAtEpochMs)
+        assertEquals(mapOf("edit_tea" to 7, "edit_bread" to 3), edited.lines.associate { it.productId to it.orderedQuantity })
+        assertEquals(mapOf("edit_tea" to 1000, "edit_bread" to 400), edited.lines.associate { it.productId to it.unitCostPaise })
+        assertEquals(8200L, edited.totalPaise)
+        assertEquals("DRAFT", model.purchaseOrderState(edited))
+        assertEquals(stockBefore, model.stockLevels())
+        assertEquals(movementsBefore, model.stockMovements())
+        assertEquals(payableBefore, model.supplierPayablePaise("edit_supplier_1") + model.supplierPayablePaise("edit_supplier_2"))
+        assertTrue(model.purchaseHistory().isEmpty())
+        assertTrue(model.auditEvents().any { it.contains("purchase_order.draft_updated") && it.contains("lines_before=") && it.contains("lines_after=") })
+        assertEquals("Duplicate command ignored.", model.updatePurchaseOrderDraft("po-edit-1", 0, "edit_supplier_2", mapOf("edit_tea" to 7), mapOf("edit_tea" to 1000), "po-edit-update"))
+        assertTrue(model.updatePurchaseOrderDraft("po-edit-1", 0, "edit_supplier_1", mapOf("edit_tea" to 1), mapOf("edit_tea" to 100), "po-edit-stale").contains("changed"))
+        assertTrue(model.updatePurchaseOrderDraft("po-edit-1", 1, "edit_supplier_1", emptyMap(), emptyMap(), "po-edit-empty").contains("1 to 50"))
+
+        persistence.failNext = true
+        assertTrue(model.updatePurchaseOrderDraft("po-edit-1", 1, "edit_supplier_1", mapOf("edit_tea" to 1), mapOf("edit_tea" to 100), "po-edit-fail").contains("Could not save"))
+        assertEquals(edited, model.purchaseOrderDrafts().single())
+        assertEquals(stockBefore, model.stockLevels())
+
+        assertTrue(model.markPurchaseOrderSent("po-edit-1", 1, "po-edit-send").contains("marked sent"))
+        assertTrue(model.updatePurchaseOrderDraft("po-edit-1", 2, "edit_supplier_1", mapOf("edit_tea" to 1), mapOf("edit_tea" to 100), "po-edit-after-send").contains("Only an undelivered draft"))
+        val reopened = CounterModel(persistence, requireConfiguredProducts = true)
+        assertEquals("edit_supplier_2", reopened.purchaseOrderDrafts().single().supplierId)
+        assertEquals(2, reopened.purchaseOrderDrafts().single().revision)
+        assertEquals(edited.lines, reopened.purchaseOrderDrafts().single().lines)
+        assertEquals(stockBefore, reopened.stockLevels())
+        reopened.close()
+    }
+
     @Test fun directPurchaseUnitsConvertToSellableStockAndAuditOriginalPackQuantity() {
         val persistence = MemoryPersistence()
         val model = CounterModel(persistence, requireConfiguredProducts = true)

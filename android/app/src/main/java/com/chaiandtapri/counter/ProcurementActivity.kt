@@ -98,6 +98,7 @@ class ProcurementActivity : Activity() {
                 }
                 content.addView(label("$supplier · ${purchaseOrder.purchaseOrderId} · ${current.purchaseOrderState(purchaseOrder)} · estimated ${money(purchaseOrder.totalPaise)}\n$lines", 14f))
                 if (purchaseOrder.status == PurchaseOrderStatus.DRAFT) {
+                    content.addView(button("Edit draft ${purchaseOrder.purchaseOrderId}") { askEditPurchaseOrderDraft(purchaseOrder) })
                     content.addView(button("Mark ${purchaseOrder.purchaseOrderId} sent") { markPurchaseOrderSent(purchaseOrder) })
                 } else if (purchaseOrder.status == PurchaseOrderStatus.SENT && current.purchaseOrderState(purchaseOrder) != "RECEIVED") {
                     content.addView(button("Receive delivery for ${purchaseOrder.purchaseOrderId}") { askReceivePurchaseOrder(purchaseOrder) })
@@ -222,6 +223,81 @@ class ProcurementActivity : Activity() {
                 val result = model?.markPurchaseOrderSent(order.purchaseOrderId, order.revision) ?: "Storage is unavailable."
                 render(result)
             }.show()
+    }
+
+    private fun askEditPurchaseOrderDraft(order: PurchaseOrderDraft) {
+        val current = model ?: run { status.text = "Storage is unavailable."; return }
+        val suppliers = current.suppliers()
+        val products = current.products().filter { it.active }
+        if (suppliers.isEmpty() || products.isEmpty()) { status.text = "Add an active supplier and catalogue before editing this draft."; return }
+        if (order.lines.any { line -> products.none { it.productId == line.productId } }) {
+            status.text = "This draft contains an inactive or unavailable product. Refresh the catalogue before editing; no change made."
+            return
+        }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 8, 20, 8) }
+        val supplierPicker = Spinner(this).apply {
+            adapter = ArrayAdapter(this@ProcurementActivity, android.R.layout.simple_spinner_dropdown_item, suppliers.map { "${it.name} (${it.supplierId})" })
+            setSelection(suppliers.indexOfFirst { it.supplierId == order.supplierId }.coerceAtLeast(0))
+        }
+        root.addView(label("Supplier", 15f)); root.addView(supplierPicker)
+        root.addView(label("Quantities use each product's base unit. Clear both quantity and cost to remove a line. Add a line to change the product mix.", 13f))
+        val lines = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(lines)
+        val rows = mutableListOf<ReceiptRow>()
+        fun addLine(existing: PurchaseOrderDraftLine? = null) {
+            if (rows.size >= 50) { status.text = "A draft can contain at most 50 product lines."; return }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 12, 0, 12) }
+            row.addView(label("Draft line ${rows.size + 1}", 14f))
+            val productPicker = Spinner(this).apply {
+                adapter = ArrayAdapter(this@ProcurementActivity, android.R.layout.simple_spinner_dropdown_item, products.map { "${it.name} (${it.productId})" })
+            }
+            val unitInfo = label("", 13f)
+            val quantity = EditText(this).apply { inputType = InputType.TYPE_CLASS_NUMBER; setSingleLine(true) }
+            val unitCost = EditText(this).apply { inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setSingleLine(true) }
+            fun updateUnits(position: Int) {
+                val product = products.getOrNull(position) ?: return
+                quantity.hint = "Quantity in ${product.unitLabel}"
+                unitCost.hint = "Estimated cost per ${product.unitLabel} in rupees"
+                unitInfo.text = "1 ${product.purchaseUnitLabel} = ${product.baseUnitsPerPurchaseUnit} ${product.unitLabel}; enter quantity in ${product.unitLabel}."
+            }
+            productPicker.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) = updateUnits(position)
+            }
+            existing?.let { line ->
+                productPicker.setSelection(products.indexOfFirst { it.productId == line.productId }.coerceAtLeast(0))
+                quantity.setText(line.orderedQuantity.toString())
+                unitCost.setText(String.format(Locale.ROOT, "%.2f", line.unitCostPaise / 100.0))
+            }
+            row.addView(productPicker); row.addView(unitInfo); row.addView(quantity); row.addView(unitCost)
+            lines.addView(row); rows += ReceiptRow(productPicker, quantity, unitCost)
+        }
+        order.lines.forEach(::addLine)
+        root.addView(button("Add product line") { addLine() })
+        val dialog = AlertDialog.Builder(this).setTitle("Edit purchase order draft")
+            .setMessage("This is an unsent draft. Saving changes its revision and audit history only; it does not update stock, receipts, or supplier payable.")
+            .setView(ScrollView(this).apply { addView(root) })
+            .setNegativeButton("Cancel", null).setPositiveButton("Save changes", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val quantities = linkedMapOf<String, Int>(); val costs = linkedMapOf<String, Int>(); var invalid = false
+                rows.forEach { row ->
+                    val quantityText = row.quantity.text.toString().trim(); val costText = row.unitCost.text.toString().trim()
+                    if (quantityText.isEmpty() && costText.isEmpty()) return@forEach
+                    val productId = products.getOrNull(row.product.selectedItemPosition)?.productId
+                    val quantity = quantityText.toIntOrNull(); val cost = parsePaise(costText)
+                    if (productId == null || quantity == null || cost == null || productId in quantities) invalid = true
+                    else { quantities[productId] = quantity; costs[productId] = cost }
+                }
+                if (invalid || quantities.isEmpty()) { status.text = "Complete each retained line with a distinct product, positive quantity and estimated cost. No change saved."; return@setOnClickListener }
+                val supplierId = suppliers.getOrNull(supplierPicker.selectedItemPosition)?.supplierId
+                if (supplierId == null) { status.text = "Choose an existing supplier. No change saved."; return@setOnClickListener }
+                val result = current.updatePurchaseOrderDraft(order.purchaseOrderId, order.revision, supplierId, quantities, costs)
+                if (result.startsWith("Purchase order draft ${order.purchaseOrderId} updated")) { dialog.dismiss(); render(result) }
+                else status.text = result
+            }
+        }
+        dialog.show()
     }
 
     private fun askReceivePurchaseOrder(order: PurchaseOrderDraft) {

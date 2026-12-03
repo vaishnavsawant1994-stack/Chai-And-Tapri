@@ -3248,29 +3248,44 @@ class SqliteCounterPersistenceTest {
                 assertTrue(model.auditEvents().any { it.contains("purchase_units=ct18_ui_tea:4:crate:12:48:cup") })
             }
 
+            click("Edit draft ")
+            setField("Quantity in cup", "60")
+            setField("Estimated cost per cup", "6")
+            click("Save changes")
+            assertStockAndPayable(stock = 5, payablePaise = 0)
+            CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true).use { model ->
+                val draft = model.purchaseOrderDrafts().single()
+                assertEquals("An edit increments the draft revision", 1, draft.revision)
+                assertEquals(60, draft.lines.single().orderedQuantity)
+                assertEquals(600, draft.lines.single().unitCostPaise)
+                assertEquals(36000L, draft.totalPaise)
+                assertTrue(model.auditEvents().any { it.contains("purchase_order.draft_updated") && it.contains("lines_before=") && it.contains("lines_after=") })
+                assertTrue(model.purchaseHistory().isEmpty())
+            }
+
             click("Mark ")
             click("Mark sent")
             assertStockAndPayable(stock = 5, payablePaise = 0)
 
             click("Receive delivery for ")
             setField("Supplier invoice reference", "CT18-INV-1")
-            setField("remaining 48", "2")
+            setField("remaining 60", "2")
             click("Post received stock")
-            assertStockAndPayable(stock = 7, payablePaise = 1000)
+            assertStockAndPayable(stock = 7, payablePaise = 1200)
             CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true).use { model ->
                 assertEquals("PARTIALLY RECEIVED", model.purchaseOrderState(model.purchaseOrderDrafts().single()))
             }
 
             click("Receive delivery for ")
-            setField("remaining 46", "46")
+            setField("remaining 58", "58")
             click("Post received stock")
             CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true).use { model ->
-                assertEquals(53, model.stockLevels()["ct18_ui_tea"])
-                assertEquals(24000L, model.supplierPayablePaise("ct18_ui_dealer"))
+                assertEquals(65, model.stockLevels()["ct18_ui_tea"])
+                assertEquals(36000L, model.supplierPayablePaise("ct18_ui_dealer"))
                 val order = model.purchaseOrderDrafts().single()
                 assertEquals(PurchaseOrderStatus.SENT, order.status)
                 assertEquals("RECEIVED", model.purchaseOrderState(order))
-                assertEquals(48, model.purchaseOrderReceivedQuantities(order.purchaseOrderId)["ct18_ui_tea"])
+                assertEquals(60, model.purchaseOrderReceivedQuantities(order.purchaseOrderId)["ct18_ui_tea"])
                 assertEquals(2, model.purchaseHistory().count { it.purchaseOrderId == order.purchaseOrderId })
                 assertEquals("CT18-INV-1", model.purchaseHistory().first { it.supplierInvoiceReference != null }.supplierInvoiceReference)
                 assertEquals(2, model.stockMovements().count { it.reason == "purchase_receipt" })
@@ -3283,8 +3298,8 @@ class SqliteCounterPersistenceTest {
             click("Record payment")
             assertTrue(findNode(prefix = "Enter a positive exact-paise amount.").text.contains("No payment recorded"))
             CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true).use { model ->
-                assertEquals(53, model.stockLevels()["ct18_ui_tea"])
-                assertEquals(24000L, model.supplierPayablePaise("ct18_ui_dealer"))
+                assertEquals(65, model.stockLevels()["ct18_ui_tea"])
+                assertEquals(36000L, model.supplierPayablePaise("ct18_ui_dealer"))
                 assertTrue(model.supplierPaymentHistory().isEmpty())
                 assertEquals(0, model.expenseHistory().size)
                 assertFalse(model.auditEvents().any { it.contains("supplier.payment_recorded") })
@@ -3295,8 +3310,8 @@ class SqliteCounterPersistenceTest {
             setField("Cash amount in rupees", "5")
             click("Record payment")
             CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true).use { model ->
-                assertEquals(53, model.stockLevels()["ct18_ui_tea"])
-                assertEquals(23500L, model.supplierPayablePaise("ct18_ui_dealer"))
+                assertEquals(65, model.stockLevels()["ct18_ui_tea"])
+                assertEquals(35500L, model.supplierPayablePaise("ct18_ui_dealer"))
                 val payment = model.supplierPaymentHistory().single()
                 assertEquals(500, payment.amountPaise)
                 assertEquals("cash", payment.method)
@@ -3314,22 +3329,63 @@ class SqliteCounterPersistenceTest {
             click("Confirm return")
             findNode(prefix = "Purchase return recorded")
             CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true).use { model ->
-                assertEquals("One returned unit is deducted exactly once", 52, model.stockLevels()["ct18_ui_tea"])
-                assertEquals("Return reduces payable without deleting the supplier payment", 23000L, model.supplierPayablePaise("ct18_ui_dealer"))
+                assertEquals("One returned unit is deducted exactly once", 64, model.stockLevels()["ct18_ui_tea"])
+                assertEquals("Return reduces payable without deleting the supplier payment", 34900L, model.supplierPayablePaise("ct18_ui_dealer"))
                 val returned = model.purchaseReturnHistory().single()
                 assertEquals(1, returned.lines.single().quantity)
                 assertEquals("ct18_ui_tea", returned.lines.single().productId)
-                assertEquals(500L, returned.totalPaise)
+                assertEquals(600L, returned.totalPaise)
                 assertEquals(500, model.supplierPaymentHistory().single().amountPaise)
                 assertEquals(1, model.stockMovements().count { it.reason == "purchase_return" })
                 assertTrue(model.auditEvents().any { it.contains("purchase.returned") && it.contains("Damaged outer pack") })
                 CounterSnapshotIntegrity.requireConsistent(SqliteCounterPersistence(context).use { it.load()!! })
             }
             click("View supplier details")
-            assertTrue(findNode(prefix = "Current payable:").text.contains("230.00"))
+            assertTrue(findNode(prefix = "Current payable:").text.contains("349.00"))
             assertTrue(findNode(prefix = "₹5.00 · Staff-declared cash").text.contains("Staff-declared cash"))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
+            context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        }
+    }
+
+    @Test fun purchaseOrderDraftLineReplacementPersistsAndKeepsLedgerUntouched() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        LocalSessionState.clear()
+        LocalSessionState.establish("Synthetic Draft Edit Owner")
+        try {
+            CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true).use { model ->
+                val tea = TapriProduct("po_edit_sql_tea", "Edit SQL Tea", "Pantry", 1000, priceConfirmed = true)
+                val bun = TapriProduct("po_edit_sql_bun", "Edit SQL Bun", "Bakery", 1200, priceConfirmed = true)
+                val bread = TapriProduct("po_edit_sql_bread", "Edit SQL Bread", "Bakery", 1400, priceConfirmed = true)
+                listOf(tea, bun, bread).forEachIndexed { index, product ->
+                    assertTrue(model.saveProduct(product).startsWith("Product saved"))
+                    assertTrue(model.confirmOpeningStock(product.productId, 8, "draft line edit fixture", "po-edit-sql-stock-$index").contains("Opening stock"))
+                }
+                assertTrue(model.saveSupplier("po_edit_sql_supplier_a", "Draft Supplier A", "po-edit-sql-supplier-a").startsWith("Supplier saved"))
+                assertTrue(model.saveSupplier("po_edit_sql_supplier_b", "Draft Supplier B", "po-edit-sql-supplier-b").startsWith("Supplier saved"))
+                assertTrue(model.createPurchaseOrderDraft("po_edit_sql_supplier_a", mapOf(tea.productId to 2, bun.productId to 3), mapOf(tea.productId to 500, bun.productId to 600), "po-edit-sql-1", "po-edit-sql-create").startsWith("Purchase order draft"))
+                val order = model.purchaseOrderDrafts().single()
+                val stockBefore = model.stockLevels()
+                assertTrue(model.updatePurchaseOrderDraft(order.purchaseOrderId, order.revision, "po_edit_sql_supplier_b",
+                    mapOf(tea.productId to 4, bread.productId to 5), mapOf(tea.productId to 700, bread.productId to 800), "po-edit-sql-update").startsWith("Purchase order draft"))
+                assertEquals(stockBefore, model.stockLevels())
+                assertEquals(0L, model.supplierPayablePaise("po_edit_sql_supplier_a"))
+                assertEquals(0L, model.supplierPayablePaise("po_edit_sql_supplier_b"))
+                assertTrue(model.purchaseHistory().isEmpty())
+            }
+            CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true).use { reopened ->
+                val saved = reopened.purchaseOrderDrafts().single()
+                assertEquals("po_edit_sql_supplier_b", saved.supplierId)
+                assertEquals(1, saved.revision)
+                assertEquals(mapOf("po_edit_sql_tea" to 4, "po_edit_sql_bread" to 5), saved.lines.associate { it.productId to it.orderedQuantity })
+                assertEquals(mapOf("po_edit_sql_tea" to 700, "po_edit_sql_bread" to 800), saved.lines.associate { it.productId to it.unitCostPaise })
+                assertEquals("DRAFT", reopened.purchaseOrderState(saved))
+                CounterSnapshotIntegrity.requireConsistent(SqliteCounterPersistence(context).use { it.load()!! })
+            }
+        } finally {
+            LocalSessionState.clear()
             context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
         }
     }

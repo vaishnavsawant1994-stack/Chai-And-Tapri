@@ -1140,10 +1140,23 @@ class SqliteCounterPersistence internal constructor(
                 if (db.update("purchase_order_drafts", values, "purchase_order_id=?", arrayOf(purchaseOrder.purchaseOrderId)) == 0) {
                     db.insertOrThrow("purchase_order_drafts", null, values)
                 }
-                purchaseOrder.lines.forEach { line -> db.insertWithOnConflict("purchase_order_draft_lines", null, ContentValues().apply {
-                    put("purchase_order_id", purchaseOrder.purchaseOrderId); put("product_id", line.productId); put("product_name", line.productName)
-                    put("ordered_quantity", line.orderedQuantity); put("unit_cost_paise", line.unitCostPaise)
-                }, CipherDatabase.CONFLICT_IGNORE) }
+                val desiredProductIds = purchaseOrder.lines.map { it.productId }.toSet()
+                val storedProductIds = mutableListOf<String>()
+                db.rawQuery("SELECT product_id FROM purchase_order_draft_lines WHERE purchase_order_id=?", arrayOf(purchaseOrder.purchaseOrderId)).use { cursor ->
+                    while (cursor.moveToNext()) storedProductIds += cursor.getString(0)
+                }
+                storedProductIds.filterNot { it in desiredProductIds }.forEach { productId ->
+                    db.delete("purchase_order_draft_lines", "purchase_order_id=? AND product_id=?", arrayOf(purchaseOrder.purchaseOrderId, productId))
+                }
+                purchaseOrder.lines.forEach { line ->
+                    val lineValues = ContentValues().apply {
+                        put("purchase_order_id", purchaseOrder.purchaseOrderId); put("product_id", line.productId); put("product_name", line.productName)
+                        put("ordered_quantity", line.orderedQuantity); put("unit_cost_paise", line.unitCostPaise)
+                    }
+                    if (db.update("purchase_order_draft_lines", lineValues, "purchase_order_id=? AND product_id=?", arrayOf(purchaseOrder.purchaseOrderId, line.productId)) == 0) {
+                        db.insertOrThrow("purchase_order_draft_lines", null, lineValues)
+                    }
+                }
             }
             snapshot.supplierPayments.forEach { payment -> db.insertWithOnConflict("supplier_payments", null, ContentValues().apply {
                 put("payment_id", payment.paymentId); put("supplier_id", payment.supplierId); put("amount_paise", payment.amountPaise); put("sync_id", payment.syncId)
