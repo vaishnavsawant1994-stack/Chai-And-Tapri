@@ -5784,6 +5784,19 @@ class SqliteCounterPersistenceTest {
             fun awaitAndClick(text: String, enterReason: Boolean = false) {
                 var clicked = false
                 var reasonEntered = false
+                fun describe(node: AccessibilityNodeInfo?, limit: Int = 36): String {
+                    if (node == null) return "<no-root>"
+                    val labels = mutableListOf<String>()
+                    fun visit(current: AccessibilityNodeInfo) {
+                        if (labels.size >= limit) return
+                        val value = current.text?.toString()?.takeIf { it.isNotBlank() }
+                            ?: current.contentDescription?.toString()?.takeIf { it.isNotBlank() }
+                        if (value != null) labels += "${current.className}:$value"
+                        for (index in 0 until current.childCount) current.getChild(index)?.let(::visit)
+                    }
+                    visit(node)
+                    return labels.joinToString(" | ").ifEmpty { "<no-text-nodes>" }
+                }
                 repeat(100) {
                     if (!clicked) {
                         val root = ui.rootInActiveWindow
@@ -5808,7 +5821,16 @@ class SqliteCounterPersistenceTest {
                         if (!clicked) Thread.sleep(100)
                     }
                 }
-                assertTrue("Dialog action '$text' should appear${if (enterReason) " after entering the required reason" else ""}", clicked)
+                if (!clicked) {
+                    val activeWindow = describe(ui.rootInActiveWindow)
+                    val windows = ui.windows.joinToString(" || ") { window ->
+                        "type=${window.type} title=${window.title} root=${describe(window.root)}"
+                    }
+                    assertTrue(
+                        "Dialog action '$text' should appear${if (enterReason) " after entering the required reason" else ""}; active=$activeWindow; windows=$windows",
+                        clicked
+                    )
+                }
                 instrumentation.waitForIdleSync()
                 Thread.sleep(250)
             }

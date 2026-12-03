@@ -1,10 +1,14 @@
 ﻿# CAT-049 Android Prototype
 
+## Current-source verification - 4 December 2026
+
+API 37 connected instrumentation passed **164/164** with no failures, errors, or skips in 22m55s. Kotlin/JVM passed **114/114**, debug and instrumentation APK assembly passed, lint reported **0 errors / 213 warnings**, and prototype Node passed **52/52**. This qualifies tested emulator flows only; physical Bluetooth, noisy-shop, cross-device recovery, independent security review, browser visual authorization, and production rollout remain open. See [the regression evidence report](../specs/ANDROID-REGRESSION-ATTEMPT-2026-12-04-ADB-HANG.md).
+
 This directory contains the native Android shopkeeper application. It now connects a substantial set of synthetic-test-qualified counter, product, stock, customer credit, procurement, cash, staff, closing, reporting, recovery and sync workflows to encrypted local persistence. The overall 32-screen plan remains partial; Android speech is operator-started, one utterance at a time, and reviewed before application. This is not a production POS or a qualified continuous Bluetooth counter.
 
 ## CAT-051B recovery-secret cleanup — 3 December 2026
 
-Restore and backup verification clear caller-provided recovery secrets even when maintenance admission is interrupted. Focused API 37 test passed 1/1; Kotlin/JVM 114/114; debug build and lint passed (0 errors / 213 warnings). Full Android regression and physical key-loss, memory-forensics, hard power/storage failure and independent security review remain open. See [`CAT-051B recovery-secret cleanup report`](../specs/CAT-051B-RECOVERY-SECRET-CLEANUP-REPORT-2026-12-03.md).
+Restore and backup verification clear caller-provided recovery secrets even when maintenance admission is interrupted. Focused API 37 test passed 1/1; Kotlin/JVM 114/114; debug build and lint passed (0 errors / 213 warnings). A later full API 37 regression passed 164/164 on 4 December. Physical key-loss, memory-forensics, hard power/storage failure and independent security review remain open. See [`CAT-051B recovery-secret cleanup report`](../specs/CAT-051B-RECOVERY-SECRET-CLEANUP-REPORT-2026-12-03.md).
 
 ## CAT-051B recovery drill — current source, 3 December 2026
 

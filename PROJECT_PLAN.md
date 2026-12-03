@@ -5,7 +5,7 @@ Added business-scoped owner invitation issue/list/revoke/accept workflows, migra
 
 ## 4 December 2026 — current-source Android suite attempt
 
-The serial-pinned API 37 full instrumentation attempt did not complete: ADB stopped responding before Gradle emitted a JUnit result. The run was interrupted after over 30 minutes and is not a pass or a counted failure. The latest commit's focused recovery-secret test is 1/1; Kotlin/JVM 114/114, APK build/lint, and GitHub CI passed. Full emulator regression must be repeated after ADB responsiveness is restored. See [attempt report](specs/ANDROID-REGRESSION-ATTEMPT-2026-12-04-ADB-HANG.md).
+After AVD recovery and a test-only accessibility hierarchy diagnostic, the focused manager cancellation UI test passed and the full API 37 connected suite passed **164/164, 0 failures/errors/skips** in 22m55s. The test AVD now uses 2 GiB RAM; its data was preserved. Kotlin/JVM 114/114, debug/test APK assembly, lint (0 errors / 213 warnings) and prototype Node 52/52 passed. Earlier ADB/System UI failures are troubleshooting history, superseded by this pass. JUnit and details are in [the 4 Dec report](specs/ANDROID-REGRESSION-ATTEMPT-2026-12-04-ADB-HANG.md). The latest GitHub run is green for hosted jobs but predates the instrumentation diagnostic change, so a fresh run will follow the push. Hardware, independent security, field and production gates remain open.
 
 ## 3 December 2026 — latest Android regression
 

@@ -2,6 +2,10 @@
 
 ## Current CAT-051B interrupted secret cleanup — 3 December 2026
 
+## Current-source regression - 4 December 2026
+
+The API 37 connected Android instrumentation suite passed **164/164** with no failures, errors, or skips in 22m55s. Kotlin/JVM passed **114/114**; debug and instrumentation APK assembly passed; Android lint reported **0 errors / 213 warnings**; prototype Node passed **52/52**. This is emulator qualification for exercised synthetic flows, not a production or physical-device qualification. Bluetooth microphone routing, noisy-counter trials, independent security review, cross-device restore, browser visual authorization, and production deployment remain pending. See [the 4 Dec regression report](ANDROID-REGRESSION-ATTEMPT-2026-12-04-ADB-HANG.md).
+
 Focused API 37 instrumentation passed **1/1** for recovery-secret zeroization when restore/verify are interrupted while waiting for an active operation to finish. Kotlin/JVM **114/114**; `testDebugUnitTest assembleDebug lintDebug` passed; lint 0 errors / 213 warnings. This does not qualify physical memory erasure, device key-loss, hard power/storage failure, independent review, or CAT-051B completion. See [report](CAT-051B-RECOVERY-SECRET-CLEANUP-REPORT-2026-12-03.md).
 
 ## Current qualification update — 25 November 2026
