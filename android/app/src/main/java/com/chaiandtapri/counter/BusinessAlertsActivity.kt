@@ -33,6 +33,8 @@ class BusinessAlertsActivity : Activity() {
             val loaded = runCatching {
                 CounterModel(SqliteCounterPersistence(this@BusinessAlertsActivity)).use { model ->
                     val summary = model.localBusinessSummary()
+                    val syncSummary = model.syncOutboxSummary()
+                    val syncAlerts = projectSyncHealthAlerts(syncSummary, SyncBackgroundStatus.readState(this@BusinessAlertsActivity))
                     val products = model.products()
                     val alerts = buildList {
                         model.allOrders().filter { !it.voided && it.fulfillment !in setOf(Fulfillment.GIVEN, Fulfillment.CANCELLED) }
@@ -56,6 +58,16 @@ class BusinessAlertsActivity : Activity() {
                                 add(Alert("Cash count difference unresolved", "${money(counted - expected)} · closed drawer session", true, "Review daily closing", DailyClosingActivity::class.java))
                             }
                         }
+                        syncAlerts.forEach { syncAlert ->
+                            val ownerCanReview = LocalSessionState.isOwner
+                            add(Alert(
+                                syncAlert.title,
+                                syncAlert.detail,
+                                syncAlert.actionRequired,
+                                if (ownerCanReview) "Review Cloud Sync" else null,
+                                CloudSyncActivity::class.java.takeIf { ownerCanReview }
+                            ))
+                        }
                     }
                     alerts
                 }
@@ -75,7 +87,7 @@ class BusinessAlertsActivity : Activity() {
                             content.addView(button(alert.actionLabel) { startActivity(Intent(this, alert.destination)) })
                         }
                     }
-                    content.addView(label("Low-stock alerts use only owner-configured thresholds and physically confirmed stock. Overdue-credit and sync alerts are unavailable because due dates and server synchronization are not configured.", 14f))
+                    content.addView(label("Low-stock alerts use only owner-configured thresholds and physically confirmed stock. Credit aging is not an overdue warning because due dates are not configured. Sync alerts use local outbox counts and non-sensitive background status; they do not prove server receipt. Only the owner can open Cloud Sync.", 14f))
                     content.addView(button("Refresh") { loadAlerts() })
                     content.addView(button("Live Orders · CT-08") { startActivity(Intent(this, LiveOrdersActivity::class.java)) })
                     content.addView(button("Inventory · CT-15") { startActivity(Intent(this, InventoryOverviewActivity::class.java)) })

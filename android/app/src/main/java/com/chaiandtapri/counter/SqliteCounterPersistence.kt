@@ -464,6 +464,22 @@ class SqliteCounterPersistence internal constructor(
         } finally { permit.close() }
     }
 
+    override fun loadSyncOutboxSummary(): SyncOutboxSummary {
+        val permit = BusinessWriteBarrier.tryBeginCommit() ?: throw BusinessMaintenanceException()
+        try {
+            val counts = mutableMapOf<String, Int>()
+            readableDatabase.rawQuery("SELECT status,COUNT(*) FROM sync_outbox GROUP BY status", null).use { cursor ->
+                while (cursor.moveToNext()) counts[cursor.getString(0)] = cursor.getInt(1)
+            }
+            return SyncOutboxSummary(
+                pending = counts["pending"] ?: 0,
+                blocked = counts["blocked_contract"] ?: 0,
+                conflicts = counts["conflict"] ?: 0,
+                acknowledged = counts["acknowledged"] ?: 0
+            )
+        } finally { permit.close() }
+    }
+
     override fun loadSyncCursor(): Long {
         val permit = BusinessWriteBarrier.tryBeginCommit() ?: throw BusinessMaintenanceException()
         try {

@@ -122,6 +122,10 @@ internal object SyncBackgroundStatus {
         }
     }
 
+    /** Stable non-sensitive worker state for local operational alerts. */
+    fun readState(context: Context): String? = context.applicationContext
+        .getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(STATE, null)
+
     fun enabled(context: Context): Boolean = WorkManager.getInstance(context.applicationContext)
         .getWorkInfosForUniqueWork(PERIODIC_STATUS_NAME).get().any { !it.state.isFinished }
 

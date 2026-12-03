@@ -81,6 +81,7 @@ class CounterModel(private val persistence: CounterPersistence? = null, private 
         return LocalBusinessSummary(recordedSales, cashRecorded, pendingUpi, receivable, openOrders,
             sellableProducts.size, sellableProducts.count { it.productId in stockConfirmedProductIds })
     }
+    fun syncOutboxSummary(): SyncOutboxSummary = persistence?.loadSyncOutboxSummary() ?: SyncOutboxSummary()
     fun shopProfile(): ShopProfile = persistence?.loadShopProfile() ?: ShopProfile()
     fun voiceLanguageTag(): String = persistence?.loadVoiceLanguageTag()?.takeIf { it in setOf("hi-IN", "mr-IN", "en-IN") }
         ?: shopProfile().languageTag

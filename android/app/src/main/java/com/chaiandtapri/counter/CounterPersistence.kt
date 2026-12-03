@@ -225,6 +225,8 @@ interface CounterPersistence : AutoCloseable {
     fun loadAuditRecords(): List<AuditRecord> = emptyList()
     /** Locally pending, contract-approved events only; blocked historical rows never leave the device. */
     fun loadPendingSyncEvents(limit: Int = 1): List<SyncOutboxEvent> = emptyList()
+    /** Aggregate sync health only. Never returns event identifiers or business payloads. */
+    fun loadSyncOutboxSummary(): SyncOutboxSummary = SyncOutboxSummary()
     fun loadSyncCursor(): Long = 0L
     /** Atomically persist one accepted/duplicate acknowledgement or a conflict without rewriting business history. */
     fun recordSyncOutcome(eventId: String, outcome: String, serverRevision: Long): Boolean = false
@@ -254,3 +256,10 @@ interface CounterPersistence : AutoCloseable {
     fun commit(snapshot: CounterSnapshot, commandId: String, result: String, event: String, actorId: String?, movements: List<StockMovement>, repayments: List<CreditRepayment>, paymentEntries: List<PaymentEntry>, syncPayload: SyncOutboxPayload): Boolean
     override fun close() = Unit
 }
+
+data class SyncOutboxSummary(
+    val pending: Int = 0,
+    val blocked: Int = 0,
+    val conflicts: Int = 0,
+    val acknowledged: Int = 0
+)

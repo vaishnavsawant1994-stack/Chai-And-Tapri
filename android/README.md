@@ -1,4 +1,8 @@
-﻿# CAT-049 Android Prototype
+# CAT-049 Android Prototype
+
+## Current-source CT-30 sync-health alerts ? 4 December 2026
+
+Business Alerts now reads aggregate local outbox counts and WorkManager state. It shows pending, blocked-contract, conflict, and acknowledged counts without displaying event IDs or payloads; pending is not presented as server acceptance. The owner action opens Cloud Sync; staff does not receive the owner-only action. Kotlin/JVM **118/118**, focused API 37 sync-alert instrumentation **1/1**, APK assembly passed, lint **0 errors / 213 warnings**. The latest full API 37 current-source run had **157/164 pass, 7 failures, 0 errors, 0 skipped**; several failures showed UI/permission expectation issues and Pixel Launcher ANR symptoms. See [`CT-30 sync-health report`](../specs/CT-30-SYNC-HEALTH-ALERTS-REPORT-2026-12-04.md) and copied JUnit evidence under `../test-evidence/2026-12-04/ct30-sync-health/`. This local monitoring does not implement remote sync or prove delivery; CT-30 and the full regression gate remain open.
 
 ## Current-source verification - 4 December 2026
 

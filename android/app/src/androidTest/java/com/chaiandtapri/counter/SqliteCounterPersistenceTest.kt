@@ -2865,7 +2865,7 @@ class SqliteCounterPersistenceTest {
         }
     }
 
-    @Test fun businessAlertsUseLocalRecordsAndDiscloseUnavailableAlertClasses() {
+    @Test fun businessAlertsSummarizeSyncConflictAndWaitingEventsAndRouteOwnerToCloudSync() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         context.deleteDatabase("chai_tapri_counter.db")
@@ -2873,8 +2873,20 @@ class SqliteCounterPersistenceTest {
         assertTrue(model.saveProduct(TapriProduct("tea_pack", "Tea Pack", "Pantry", 500, true, false, true, reorderThreshold = 3)).startsWith("Product saved"))
         assertTrue(model.confirmOpeningStock("tea_pack", 2, "synthetic low-stock alert", "alerts-stock-count").contains("2 units"))
         model.close()
+        var conflictedEventId = ""
+        val firstQueued = SqliteCounterPersistence(context).use { persistence ->
+            persistence.loadPendingSyncEvents(1).single().also { queued ->
+                conflictedEventId = queued.eventId
+                assertTrue("The first queued event should record a server conflict", persistence.recordSyncOutcome(queued.eventId, "conflict", 1L))
+            }
+            persistence.loadSyncOutboxSummary()
+        }
+        assertTrue("A conflict must be visible as an aggregate, not as an event payload", firstQueued.conflicts == 1)
+        assertTrue(firstQueued.pending > 0)
+        SyncBackgroundStatus.record(context, "conflict")
         LocalSessionState.establish("Synthetic Owner")
         val activity = instrumentation.startActivitySync(Intent(context, BusinessAlertsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val monitor = instrumentation.addMonitor(CloudSyncActivity::class.java.name, null, false)
         val strings = mutableListOf<String>()
         repeat(30) {
             strings.clear()
@@ -2885,17 +2897,38 @@ class SqliteCounterPersistenceTest {
                 }
                 collect(activity.findViewById(android.R.id.content))
             }
-            if (strings.any { it.contains("Low-stock alerts use only owner-configured thresholds") }) return@repeat
+            if (strings.any { it.contains("Only the owner can open Cloud Sync") }) return@repeat
             Thread.sleep(100)
         }
         assertTrue(strings.any { it == "Business Alerts · CT-30" })
         assertTrue(strings.any { it.contains("Low stock") && it.contains("Tea Pack") })
         assertTrue(strings.any { it.contains("2 units on hand") && it.contains("alert threshold 3 units") })
         assertTrue(strings.any { it.contains("Low-stock alerts use only owner-configured thresholds") })
-        assertTrue(strings.any { it.contains("Overdue-credit and sync alerts are unavailable") })
-        instrumentation.runOnMainSync { activity.finish() }
-        LocalSessionState.clear()
-        context.deleteDatabase("chai_tapri_counter.db")
+        assertTrue("Conflict alert should render; actual text=$strings", strings.any { it.contains("Sync paused at a conflict") } && strings.any { it.contains("1 local event") })
+        assertTrue("Pending alert should render; actual text=$strings", strings.any { it.contains("Records are waiting to sync") })
+        assertTrue("Preservation disclaimer should render; actual text=$strings", strings.any { it.contains("Local business records remain on this device") })
+        assertTrue("Owner sync action should render; actual text=$strings", strings.any { it == "Review Cloud Sync" })
+        assertFalse("Event IDs must not appear in alerts", strings.any { it.contains(conflictedEventId) })
+        try {
+            var action: Button? = null
+            instrumentation.runOnMainSync {
+                fun visit(view: View) {
+                    if (view is Button && view.text.toString() == "Review Cloud Sync") action = view
+                    if (view is ViewGroup) for (index in 0 until view.childCount) visit(view.getChildAt(index))
+                }
+                visit(activity.findViewById(android.R.id.content))
+            }
+            assertNotNull("Owner should have a direct Cloud Sync action", action)
+            instrumentation.runOnMainSync { requireNotNull(action).performClick() }
+            val cloudSync = instrumentation.waitForMonitorWithTimeout(monitor, 5_000)
+            assertNotNull("Owner action should open the existing Cloud Sync screen", cloudSync)
+            instrumentation.runOnMainSync { cloudSync?.finish(); activity.finish() }
+        } finally {
+            instrumentation.removeMonitor(monitor)
+            LocalSessionState.clear()
+            SyncBackgroundStatus.record(context, "idle")
+            context.deleteDatabase("chai_tapri_counter.db")
+        }
     }
 
     @Test fun lowStockAlertReviewOpensInventoryWithoutChangingLedger() {
