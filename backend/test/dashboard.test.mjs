@@ -29,6 +29,22 @@ test('owner report CSV preserves Unicode and numeric negatives while neutralizin
   assert.throws(() => buildOwnerReportCsv({ title: 'Bad', sections: [{ headers: ['A', 'B'], rows: [['only one']] }] }), /Invalid report row/);
 });
 
+test('owner report CSV quotes delimiters and neutralizes formula prefixes in every exported cell', () => {
+  const csv = buildOwnerReportCsv({
+    title: '=report', shopName: '+shop', scope: '@scope', loadedAt: '2026-12-03T10:00:00.000Z',
+    metrics: [{ title: '-label', value: '-125', note: '\t=HYPERLINK("x")' }],
+    evidence: ['line one, line two', 'line with "quotes"\nand newline'],
+    sections: [{ title: 'Rows', headers: ['Name', 'Value', 'Note'], rows: [["tea, \"special\"", '@SUM(A1:A2)', 'plain text']] }]
+  });
+  assert.ok(csv.includes('"Report","\'=report"'));
+  assert.ok(csv.includes('"Shop","\'+shop"'));
+  assert.ok(csv.includes('"Scope","\'@scope"'));
+  assert.ok(csv.includes('"\'-label","-125","\'\t=HYPERLINK(""x"")"'));
+  assert.ok(csv.includes('"tea, ""special""","\'@SUM(A1:A2)","plain text"'));
+  assert.ok(csv.includes('"line one, line two"'));
+  assert.ok(csv.includes('"line with ""quotes""\nand newline"'));
+});
+
 test('owner audit history returns newest accepted-event metadata without payload identifiers or amounts', () => {
   const result = buildAuditHistory({
     shopId: 'shop-1', shopName: 'Synthetic Tapri', serverRevision: 2, limit: 1,
