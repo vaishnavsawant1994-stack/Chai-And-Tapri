@@ -1,5 +1,13 @@
 # Android Current-Source Regression — 3 December 2026
 
+## Latest follow-up — background session lock — 3 December 2026
+
+After commit `f7960bf` added the local session lock after five minutes in the background, the complete serial-pinned API 37 `Tapri_Recovery_Isolated` instrumentation suite completed successfully: **161 tests, 0 failures, 0 errors, 0 skipped**. Gradle reported `BUILD SUCCESSFUL` in **42m33s**. The new `returningAfterBackgroundTimeoutClearsSessionAndRoutesToLocalSignIn` scenario passed in 17.876 seconds. JUnit exit code: 0. The output XML is `android/app/build/outputs/androidTest-results/connected/debug/TEST-Tapri_Recovery_Isolated(AVD) - 17.xml`.
+
+The same source passed Kotlin/JVM **114/114**; `assembleDebug`, `assembleDebugAndroidTest`, and `lintDebug` succeeded, with lint **0 errors / 213 warnings**. GitHub Actions run [47144505234](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47144505234) completed successfully for backend PostgreSQL, browser prototype, and Android JVM/build/lint jobs. That hosted workflow did not run Android emulator instrumentation. The local runner was also fixed and validated from the repository root with Gradle `--dry-run`; the dry run configures the connected instrumentation task and does not itself run tests.
+
+No physical Bluetooth/headset, noisy-shop, independent security, cross-device recovery, or production-release qualification is implied. Node/backend suites were not rerun locally for this Android-only session-lock change; their CI result is for commit `f7960bf` and the configured CI jobs.
+
 ## Result
 
 **PASS** on the API 37 `Tapri_Recovery_Isolated` Android Virtual Device. WHPX diagnostic reported acceleration installed and usable. The emulator booted as `emulator-5554`.

@@ -1,5 +1,6 @@
 @echo off
 setlocal
+set "ANDROID_DIR=%~dp0.."
 
 if "%~1"=="" (
   echo Usage: %~nx0 ^<adb-serial^>
@@ -23,5 +24,9 @@ if not defined TARGET_FOUND (
 )
 echo Running Android instrumentation only on "%ANDROID_SERIAL%". Other connected devices are excluded via ANDROID_SERIAL.
 echo Opt-in live sync E2E classes remain excluded unless -Pcat052LiveSyncE2e=true is explicitly set.
-"%~dp0..\gradlew.bat" connectedDebugAndroidTest --console=plain
-exit /b %ERRORLEVEL%
+shift
+pushd "%ANDROID_DIR%" >nul
+call "%ANDROID_DIR%\gradlew.bat" connectedDebugAndroidTest %1 %2 %3 %4 %5 %6 %7 %8 %9 --console=plain
+set "RESULT=%ERRORLEVEL%"
+popd
+exit /b %RESULT%

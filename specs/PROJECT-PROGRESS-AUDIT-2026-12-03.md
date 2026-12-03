@@ -1,5 +1,11 @@
 # Chai And Tapri OS — Project Progress Audit
 
+## Latest current-source regression — 3 December 2026
+
+After the CT-03 background session-lock change, the full serial-pinned API 37 instrumentation suite passed **161/161**, 0 failures/errors/skips, on `Tapri_Recovery_Isolated` (42m33s). Kotlin/JVM passed **114/114**; debug APK, instrumentation APK and lint tasks passed; lint reported 0 errors / 213 warnings. GitHub Actions run [47144505234](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47144505234) passed its PostgreSQL backend, browser prototype, and Android JVM/build/lint jobs. The CI workflow does not run emulator instrumentation. Full evidence and scope: [Android regression report](ANDROID-REGRESSION-2026-12-03.md).
+
+The complete product remains in development. Physical Bluetooth and shop testing, independent security review, real cross-device recovery, full planned screen/module coverage, and production deployment remain unqualified. Node/backend tests were not rerun locally for this Android-only change.
+
 ## Current-source continuation — CAT-051B unreadable-store startup recovery — 3 December 2026
 
 Owner access now fails closed when encrypted storage cannot be opened: it shows recovery-only actions instead of first-owner enrollment, and a synthetic API 37 test verifies no session, no store overwrite and access to backup restore. Focused instrumentation **1/1**, Kotlin JVM **110/110**, APK builds PASS, lint **0 errors / 211 warnings**. Physical storage/key failures, cross-device/person recovery and independent security review remain open. Details: [report](CAT-051B-UNREADABLE-STORE-STARTUP-REPORT-2026-12-03.md).

@@ -13,8 +13,10 @@ The timeout is five minutes in production. The emulator integration test injects
 - `assembleDebug`: **PASS**.
 - `assembleDebugAndroidTest`: **PASS**.
 - `lintDebug`: **PASS**, 0 errors. Existing warnings remain.
-- The full connected instrumentation run was started but interrupted before completion because the suite is long; it is **not** reported as a full-suite pass for this change.
+- The initial full connected instrumentation attempt was interrupted. It was subsequently rerun to completion: **161/161 passed**, 0 failures/errors/skips, including this session-lock case. See [full current-source regression evidence](ANDROID-REGRESSION-2026-12-03.md).
 - Node and backend suites were not rerun; this is an Android-only change.
+
+GitHub Actions run [47144505234](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47144505234) completed successfully for its configured PostgreSQL backend, prototype, and Android JVM/build/lint jobs. It does not run emulator instrumentation.
 
 Evidence: `android/app/build/outputs/androidTest-results/connected/debug/TEST-Tapri_Recovery_Isolated(AVD) - 17.xml` and the Android Gradle reports under `android/app/build/reports/`.
 
