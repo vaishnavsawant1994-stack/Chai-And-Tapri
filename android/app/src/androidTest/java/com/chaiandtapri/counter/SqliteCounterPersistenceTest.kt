@@ -3,6 +3,7 @@ package com.chaiandtapri.counter
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import android.content.Intent
+import android.view.KeyEvent
 import android.content.Context
 import android.content.ComponentName
 import android.content.ServiceConnection
@@ -52,6 +53,70 @@ import org.junit.runner.RunWith
 /** Runs against Android's real SQLite implementation when an emulator/device is available. */
 @RunWith(AndroidJUnit4::class)
 class SqliteCounterPersistenceTest {
+    @Test fun androidApplicationRegistersTheBackgroundSessionLockHost() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val application = context.applicationContext
+        assertTrue("Manifest should install the app lifecycle owner", application is TapriApplication)
+        assertEquals(5 * 60 * 1000L, TapriApplication.SESSION_BACKGROUND_TIMEOUT_MS)
+    }
+
+    @Test fun returningAfterBackgroundTimeoutClearsSessionAndRoutesToLocalSignIn() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val app = context.applicationContext as TapriApplication
+        context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        LocalSessionState.clear()
+        app.backgroundLock = BackgroundSessionLockPolicy(0)
+        val accessMonitor = instrumentation.addMonitor(LocalAccessActivity::class.java.name, null, false)
+        var firstWelcome: WelcomeActivity? = null
+        var access: LocalAccessActivity? = null
+        try {
+            LocalSessionState.establish("Synthetic Background Lock Owner")
+            firstWelcome = instrumentation.startActivitySync(Intent(context, WelcomeActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) as WelcomeActivity
+            // Finish would only test Activity bookkeeping. HOME exercises a genuine app
+            // background transition while keeping the authenticated session alive.
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_HOME)
+            val backgroundDeadline = System.currentTimeMillis() + 5_000
+            while (!app.backgroundLock.isBackgrounded && System.currentTimeMillis() < backgroundDeadline) Thread.sleep(20)
+            assertTrue("Sending the app to background should mark the process backgrounded (resumed=${app.backgroundLock.resumedActivityCount})", app.backgroundLock.isBackgrounded)
+
+            LocalSessionState.establish("Synthetic Background Lock Owner")
+            // The lock policy is expected to immediately finish Welcome and place
+            // LocalAccessActivity on top, so start asynchronously and observe that route.
+            instrumentation.runOnMainSync {
+                context.startActivity(Intent(context, WelcomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            access = instrumentation.waitForMonitorWithTimeout(accessMonitor, 10_000) as? LocalAccessActivity
+            assertNotNull("An expired background session must route to local authentication", access)
+            assertFalse("Expired local session must be cleared before authentication", LocalSessionState.authenticated)
+            var enrollment: AccessibilityNodeInfo? = null
+            for (attempt in 0 until 120) {
+                enrollment = findActiveText(instrumentation, "Set up owner access")
+                if (enrollment != null) break
+                Thread.sleep(100)
+            }
+            assertNotNull("Access route should show first-run enrollment when synthetic store has no owner", enrollment)
+        } finally {
+            instrumentation.removeMonitor(accessMonitor)
+            instrumentation.runOnMainSync {
+                access?.finish(); firstWelcome?.finish(); LocalSessionState.clear()
+                app.backgroundLock = BackgroundSessionLockPolicy(TapriApplication.SESSION_BACKGROUND_TIMEOUT_MS)
+            }
+            context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        }
+    }
+
+    private fun findActiveText(instrumentation: Instrumentation, target: String): AccessibilityNodeInfo? {
+        val root = instrumentation.uiAutomation.rootInActiveWindow ?: return null
+        fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            if (node.text?.toString()?.equals(target, true) == true) return node
+            for (index in 0 until node.childCount) node.getChild(index)?.let { visit(it)?.let { found -> return found } }
+            return null
+        }
+        return visit(root)
+    }
+
     @Test fun remoteCatalogueSnapshotReconcilesAcceptedProductsAndPreservesPendingLocalEdits() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)

@@ -36,3 +36,7 @@ Details: [CT-07 bounded retry report](CT-07-BOUNDED-REARM-REPORT-2026-12-03.md).
 - Browser visual review remains subject to the existing authorization gate. No production deployment or release qualification is claimed.
 
 The authoritative implementation ledger is [MASTER-IMPLEMENTATION-TRACKER.md](MASTER-IMPLEMENTATION-TRACKER.md), with the integrated history in [PROJECT_PLAN.md](../PROJECT_PLAN.md). The broader project remains in development across the six execution waves.
+
+## Current-source continuation — CT-03 background session lock — 3 December 2026
+
+The native app clears its local authenticated session and routes to local access after five minutes in the background. The timeout uses Android Activity resume/pause lifecycle events and a monotonic clock; in-app navigation is not intended to count as background time. API 37 Home/background/return instrumentation passed **1/1**, Kotlin/JVM **114/114**, debug and instrumentation APK builds PASS, lint 0 errors. The complete connected suite was interrupted before completion and is not claimed as passing; Node/backend suites were not rerun for this Android-only change. This is not an inactivity timeout or independent security review. See [CT-03 report](CT-03-BACKGROUND-SESSION-LOCK-REPORT-2026-12-03.md).

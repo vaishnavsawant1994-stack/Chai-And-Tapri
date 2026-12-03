@@ -985,3 +985,7 @@ Android Procurement now supports editing an unsent draft's supplier, products, q
 ## Current-source continuation — CAT-051B unreadable-store startup recovery — 3 December 2026
 
 Local owner access no longer treats an unreadable encrypted store as an empty first-run shop. A recovery-only screen disables enrollment, sign-in and selling, exposes restore/retry, and leaves the source bytes intact. Focused API 37 instrumentation **1/1**, Kotlin JVM **110/110**, APK builds PASS, lint **0 errors / 211 warnings**. Physical storage/power failure, hardware key loss, cross-device/person recovery, OEM behavior and independent security review remain unqualified. See [report](CAT-051B-UNREADABLE-STORE-STARTUP-REPORT-2026-12-03.md).
+
+## 3 December 2026 — CT-03 background session lock
+
+Added a five-minute local-session lock measured only while the Android app is backgrounded; internal screen navigation does not lock. Verification: Kotlin/JVM 114/114, focused API 37 Home/background/return instrumentation 1/1, APK builds pass, lint 0 errors. Full Android suite interrupted/not qualified for this increment; Node/backend not rerun. See [CT-03 background lock report](CT-03-BACKGROUND-SESSION-LOCK-REPORT-2026-12-03.md). Security review and device/OEM qualification remain open.

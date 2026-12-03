@@ -423,3 +423,7 @@ A focused API 37 rerun of `directProcurementScreenConvertsConfiguredCratesToBott
 ## GitHub CI — 26 November 2026
 
 The repository workflow `.github/workflows/ci.yml` runs prototype Node tests, backend tests against a disposable PostgreSQL 17 service and restricted runtime role, and Android Kotlin/JVM, APK assembly, and lint checks on pushes and pull requests to `main`. It uploads unsigned debug/test APKs and reports. It does not run emulator instrumentation or deploy the application. Hosted run [45743870636](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/45743870636) passed all jobs; details and scope are in [the Wave 6 CI report](../specs/WAVE-6-GITHUB-CI-REPORT-2026-11-26.md).
+
+## CT-03 background session lock — 3 December 2026
+
+The Android application uses lifecycle callbacks to lock its volatile local owner/staff session after five minutes in the background and send the returning user to local access. Screen-to-screen navigation is not intended to count as background time. This is not a foreground idle timeout and does not qualify remote identity/revocation or production security. Focused API 37 Home/background/return instrumentation passed 1/1; Kotlin/JVM 114/114; APK build tasks passed; lint 0 errors. The broad connected suite was interrupted for this increment. See the [CT-03 background session lock report](../specs/CT-03-BACKGROUND-SESSION-LOCK-REPORT-2026-12-03.md).

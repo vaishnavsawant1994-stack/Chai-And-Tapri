@@ -1390,3 +1390,7 @@ Added revision-checked editing of an unsent purchase-order draft from the Androi
 ## 3 December 2026 — CAT-051B unreadable-store startup recovery
 
 Owner access now distinguishes first-run empty storage from an unreadable encrypted database. The latter shows recovery-only actions, blocks first-owner enrollment/login and counter access, and preserves the damaged source. API 37 synthetic corruption instrumentation **1/1 PASS**; Kotlin JVM **110/110**; APK builds PASS; lint **0 errors / 211 warnings**. See [startup recovery report](specs/CAT-051B-UNREADABLE-STORE-STARTUP-REPORT-2026-12-03.md). This is a fail-closed startup improvement, not full CAT-051B security qualification; physical failure, cross-device and independent-review gates remain.
+
+## CT-03 background session lock — 3 December 2026
+
+The Android application now clears the volatile local owner/staff session after five minutes in the background and routes to local access on return. This timer is not foreground inactivity detection. The focused API 37 Home/background/return scenario passed 1/1; Kotlin/JVM 114/114; debug and instrumentation APK builds passed; lint reported 0 errors. The full connected instrumentation suite was interrupted and is not a pass for this source revision. Node/backend suites were not rerun. See [CT-03 report](specs/CT-03-BACKGROUND-SESSION-LOCK-REPORT-2026-12-03.md). Physical/OEM behavior, security review, remote revocation, and overall product gates remain open.
