@@ -429,3 +429,9 @@ CT-24 receipts now include the saved customer name when available, while retaini
 ## CT-03 local background session lock — 3 December 2026
 
 The Android app now clears its in-memory local session and routes to local access when returning after five minutes in the background. This behavior was verified on API 37 using a focused Home/background/return test with an injected immediate timeout. Kotlin/JVM 114/114, focused instrumentation 1/1, APK builds pass, lint 0 errors. Full Android connected regression was interrupted; no Node/backend rerun is claimed. The five-minute timer is not a foreground idle timeout. OEM/physical behavior, comprehensive access review, and independent security review remain pending. See [CT-03 report](CT-03-BACKGROUND-SESSION-LOCK-REPORT-2026-12-03.md).
+
+## Current-source qualification follow-up — 3 December 2026
+
+Current-source API 37 full instrumentation passed 161/161 on `Tapri_Recovery_Isolated` (0 failures/errors/skips); Kotlin/JVM 114/114; debug/instrumentation APK builds passed; lint 0 errors / 213 warnings. A focused CT-04 visible runtime permission grant passed 1/1 after the full suite and is not included in 161.
+
+On the separate `Tapri_Recovery_Clean_2026` AVD, the current-source SAF backup/export and same-install restore passed 1/1, followed by the opt-in clean-install restore 1/1 from the preserved encrypted synthetic Downloads artifact. JUnit and SHA-256 are recorded in `CAT-051B-IMPLEMENTATION-REPORT.md`. This qualifies only the tested same-AVD recovery path; physical cross-device/person recovery, power/storage loss, hardware Keystore invalidation and independent security review remain open. The six-wave product and Phase 0 are not complete.
