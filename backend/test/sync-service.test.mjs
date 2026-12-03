@@ -298,6 +298,65 @@ test('business owner branch directory is isolated and creates a separately authe
   }
 });
 
+test('owner business configuration updates business/current-branch names with audit and stale-write protection', { skip: !connection }, async () => {
+  const pool=createPool(connection); const admin=createAdminPool(); const service=new SyncService(pool); const suffix=randomUUID();
+  let enrollment; let otherEnrollment; let server;
+  try {
+    enrollment=await service.register({email:`config-${suffix}@example.test`,password:'Synthetic-Only-Password-2026!',displayName:'Config Owner',businessName:'Original Business',shopName:'Original Shop',deviceId:randomUUID(),deviceLabel:'Owner Device'});
+    otherEnrollment=await service.register({email:`config-other-${suffix}@example.test`,password:'Synthetic-Only-Password-2026!',displayName:'Other Owner',businessName:'Other Business',shopName:'Other Shop',deviceId:randomUUID(),deviceLabel:'Other Device'});
+    const actor=await service.authenticate(enrollment.token,enrollment.shopId);
+    const otherActor=await service.authenticate(otherEnrollment.token,otherEnrollment.shopId);
+    assert.deepEqual(
+      (({businessName,shopName})=>({businessName,shopName}))(await service.businessConfiguration(actor)),
+      {businessName:'Original Business',shopName:'Original Shop'}
+    );
+    await assert.rejects(service.updateBusinessConfiguration({...actor,role:'cashier'}, {
+      expectedBusinessName:'Original Business',businessName:'Unauthorized Name',expectedShopName:'Original Shop',shopName:'Original Shop'
+    }), (error)=>error instanceof ApiError&&error.status===403&&error.code==='owner_access_required');
+    await assert.rejects(service.updateBusinessConfiguration(otherActor, {
+      expectedBusinessName:'Original Business',businessName:'Cross Tenant',expectedShopName:'Original Shop',shopName:'Cross Tenant Shop'
+    }), (error)=>error instanceof ApiError&&error.status===409&&error.code==='business_configuration_conflict');
+    server=createApiServer(service); await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const base=`http://127.0.0.1:${server.address().port}`;
+    const auth={authorization:`Bearer ${enrollment.token}`};
+    const loaded=await fetch(`${base}/v1/dashboard/configuration?shopId=${enrollment.shopId}`,{headers:auth});
+    assert.equal(loaded.status,200);
+    const before=await loaded.json();
+    assert.equal(before.businessName,'Original Business'); assert.equal(before.shopName,'Original Shop');
+    const saved=await fetch(`${base}/v1/dashboard/configuration`,{method:'PATCH',headers:{...auth,'content-type':'application/json'},body:JSON.stringify({
+      shopId:enrollment.shopId,expectedBusinessName:'Original Business',businessName:'Updated Business',expectedShopName:'Original Shop',shopName:'Updated Shop'
+    })});
+    assert.equal(saved.status,200);
+    assert.deepEqual(((data)=>({businessName:data.businessName,shopName:data.shopName,state:data.state}))(await saved.json()),
+      {businessName:'Updated Business',shopName:'Updated Shop',state:'updated'});
+    const stale=await fetch(`${base}/v1/dashboard/configuration`,{method:'PATCH',headers:{...auth,'content-type':'application/json'},body:JSON.stringify({
+      shopId:enrollment.shopId,expectedBusinessName:'Original Business',businessName:'Stale Name',expectedShopName:'Updated Shop',shopName:'Updated Shop'
+    })});
+    assert.equal(stale.status,409); assert.equal((await stale.json()).error,'business_configuration_conflict');
+    const malformed=await fetch(`${base}/v1/dashboard/configuration`,{method:'PATCH',headers:{...auth,'content-type':'application/json'},body:JSON.stringify({
+      shopId:enrollment.shopId,expectedBusinessName:'Updated Business',businessName:'x',expectedShopName:'Updated Shop',shopName:'Updated Shop',extra:true
+    })});
+    assert.equal(malformed.status,400);
+    const unchanged=await service.updateBusinessConfiguration(actor,{
+      expectedBusinessName:'Updated Business',businessName:'Updated Business',expectedShopName:'Updated Shop',shopName:'Updated Shop'
+    });
+    assert.equal(unchanged.state,'unchanged');
+    const audit=await withTransaction(pool,async(c)=>{
+      await c.query("SELECT set_config('app.current_shop',$1,true)",[enrollment.shopId]);
+      await c.query("SELECT set_config('app.current_business',$1,true)",[enrollment.businessId]);
+      await c.query("SELECT set_config('app.current_user',$1,true)",[enrollment.userId]);
+      return c.query("SELECT action,details FROM business_branch_audit WHERE business_id=$1 AND action IN ('business_profile_updated','branch_renamed') ORDER BY created_at",[enrollment.businessId]);
+    });
+    assert.deepEqual(audit.rows.map((row)=>row.action),['business_profile_updated','branch_renamed']);
+    assert.equal(audit.rows[0].details.value,'Updated Business');
+    assert.equal(audit.rows[1].details.displayName,'Updated Shop');
+  } finally {
+    if(server) await new Promise(resolve=>server.close(resolve));
+    await cleanupEnrollment(admin,enrollment); await cleanupEnrollment(admin,otherEnrollment);
+    await pool.end(); await admin.end();
+  }
+});
+
 test('accepted unit labels persist in owner projections, reject relabeling, and preserve retry/conflict behavior', { skip: !connection }, async () => {
   const pool = createPool(connection); const admin = createAdminPool(); const service = new SyncService(pool); const deviceId = randomUUID();
   let enrollment;

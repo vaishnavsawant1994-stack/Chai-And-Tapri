@@ -518,6 +518,8 @@ test('owner overview route requires authentication and serves only owner static 
     async shopStaffInvitations(actor) { return { shopId: actor.shop_id, invitations: [] }; },
     async shopStaffAudit(actor) { return { shopId: actor.shop_id, events: [] }; },
     async ownerBranches(actor) { return { businessId: actor.business_id, branches: [{ shopId: actor.shop_id, displayName: 'Synthetic Tapri', current: true, archived: false, archivedAt: null, serverRevision: 0, createdAt: '2026-11-26T00:00:00Z', devices: [] }], evidence: { limitation: 'separate branch session required' } }; },
+    async businessConfiguration(actor) { return { businessId: actor.business_id, shopId: actor.shop_id, businessName: 'Synthetic Business', shopName: 'Synthetic Tapri', editable: ['businessName','shopName'], evidence: 'Names only.' }; },
+    async updateBusinessConfiguration(actor, body) { return { businessId: actor.business_id, shopId: actor.shop_id, businessName: body.businessName, shopName: body.shopName, state: 'updated' }; },
     async businessOwnerInvitations(actor) { return { businessId: actor.business_id, invitations: [] }; },
     async createBusinessOwnerInvitation(actor, body) { return { invitationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', email: body.email, invitationToken: 'x'.repeat(43) }; },
     async revokeBusinessOwnerInvitation(actor, invitationId) { return { invitationId, state: 'revoked' }; },
@@ -576,6 +578,8 @@ test('owner overview route requires authentication and serves only owner static 
   assert.match(pageText, /id="branch-rows"/);
   assert.match(pageText, /id="business-owner-invite-form"/);
   assert.match(pageText, /id="business-owner-invitation-rows"/);
+  assert.match(pageText, /Business settings/);
+  assert.match(pageText, /id="configuration-form"/);
   const acceptPage = await fetch(`${base}/owner/accept-owner-invitation`);
   assert.equal(acceptPage.status, 200);
   assert.match(await acceptPage.text(), /id="accept-owner-invitation-form"/);
@@ -607,6 +611,8 @@ test('owner overview route requires authentication and serves only owner static 
   assert.match(scriptText, /\/v1\/staff\/invitations/);
   assert.match(scriptText, /\/v1\/staff\/audit/);
   assert.match(scriptText, /\/v1\/dashboard\/branches/);
+  assert.match(scriptText, /\/v1\/dashboard\/configuration/);
+  assert.match(scriptText, /business_configuration_conflict/);
   assert.match(scriptText, /method: 'PATCH'/);
   assert.match(scriptText, /\/v1\/dashboard\/devices\/revoke/);
   assert.match(scriptText, /\/v1\/dashboard\/devices/);
@@ -707,6 +713,15 @@ test('owner overview route requires authentication and serves only owner static 
   assert.deepEqual((await fetch(`${base}/v1/staff/invitations?shopId=shop-1`, { headers: { authorization: 'Bearer owner-token' } }).then(r => r.json())).invitations, []);
   assert.deepEqual((await fetch(`${base}/v1/staff/audit?shopId=shop-1`, { headers: { authorization: 'Bearer owner-token' } }).then(r => r.json())).events, []);
   assert.equal((await fetch(`${base}/v1/dashboard/branches?shopId=shop-1`)).status, 401);
+  assert.equal((await fetch(`${base}/v1/dashboard/configuration?shopId=shop-1`)).status, 401);
+  const configuration = await fetch(`${base}/v1/dashboard/configuration?shopId=shop-1`, { headers: { authorization: 'Bearer owner-token' } });
+  assert.equal(configuration.status, 200);
+  assert.equal((await configuration.json()).businessName, 'Synthetic Business');
+  const updatedConfiguration = await fetch(`${base}/v1/dashboard/configuration`, { method: 'PATCH', headers: { authorization: 'Bearer owner-token', 'content-type': 'application/json' }, body: JSON.stringify({ shopId: 'shop-1', expectedBusinessName: 'Synthetic Business', businessName: 'New Business', expectedShopName: 'Synthetic Tapri', shopName: 'New Tapri' }) });
+  assert.equal(updatedConfiguration.status, 200);
+  assert.equal((await updatedConfiguration.json()).businessName, 'New Business');
+  const badConfigurationShape = await fetch(`${base}/v1/dashboard/configuration`, { method: 'PATCH', headers: { authorization: 'Bearer owner-token', 'content-type': 'application/json' }, body: JSON.stringify({ shopId: 'shop-1', expectedBusinessName: 'Synthetic Business', businessName: 'New Business', expectedShopName: 'Synthetic Tapri', shopName: 'New Tapri', admin: true }) });
+  assert.equal(badConfigurationShape.status, 400);
   const branches = await fetch(`${base}/v1/dashboard/branches?shopId=shop-1`, { headers: { authorization: 'Bearer owner-token' } });
   assert.equal(branches.status, 200);
   assert.equal((await branches.json()).branches[0].current, true);
@@ -759,6 +774,6 @@ test('owner overview route requires authentication and serves only owner static 
   assert.equal((await createdInvite.json()).invitationToken.length, 43);
   const invalidInviteShape = await fetch(`${base}/v1/staff/invitations`, { method: 'POST', headers: { authorization: 'Bearer owner-token', 'content-type': 'application/json' }, body: JSON.stringify({ shopId: 'shop-1', email: 'staff@example.test', role: 'owner', permission: 'all' }) });
   assert.equal(invalidInviteShape.status, 400);
-  assert.equal(calls.length, 42);
+  assert.equal(calls.length, 45);
   assert.ok(calls.every((call) => call.shopId === 'shop-1'));
 });

@@ -1359,3 +1359,7 @@ OW-14 adds audited replacement-device registration, branch rename, and reversibl
 ## 3 December 2026 — OW-15 owner-invitation CI qualification
 
 Owner invitation and acceptance completed the PostgreSQL-backed test path after fixing the membership conflict target to the actual `(shop_id, user_id)` key. GitHub Actions run [47099607178](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47099607178) passed backend/PostgreSQL **46/46**, prototype **52/52**, and Android JVM/build/lint tasks. Hosted Android instrumentation was not run. OW-15 remains unqualified for visual, email-verification/delivery, independent security, physical-device and production behavior. See [OW-15 report](specs/OW-15-BUSINESS-OWNER-INVITATIONS-REPORT-2026-12-03.md).
+
+## 3 December 2026 — OW-16 business configuration slice
+
+Added an owner-only Business settings view to read and rename the business and current branch. Both updates use expected existing values, atomic persistence and append-only audit events; stale edits fail with a conflict. Migration 011 adds the business-profile audit action and runtime update privilege is limited to the business display-name column. Local backend suite: 37 passed / 10 PostgreSQL-dependent skipped / 0 failed; syntax and dashboard route/static checks pass. PostgreSQL integration and migration qualification are pending hosted CI. The setting does not cover language, currency, prices, tax, compliance or integrations. See [OW-16 report](specs/OW-16-BUSINESS-CONFIGURATION-REPORT-2026-12-03.md).

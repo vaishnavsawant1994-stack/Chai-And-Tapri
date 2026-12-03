@@ -69,6 +69,7 @@
           <button id="shifts-tab" class="nav-tab" type="button" aria-current="false">Shift &amp; drawer sessions</button>
           <button id="staff-tab" class="nav-tab" type="button" aria-current="false">Staff access</button>
           <button id="branches-tab" class="nav-tab" type="button" aria-current="false">Branches</button>
+          <button id="configuration-tab" class="nav-tab" type="button" aria-current="false">Business settings</button>
         </nav>
         <section id="overview-view">
         <div id="metrics" class="metrics" aria-live="polite"></div>
@@ -291,6 +292,20 @@
             <div class="table-wrap"><table><thead><tr><th scope="col">Email (unverified)</th><th scope="col">Branch</th><th scope="col">State</th><th scope="col">Expires</th><th scope="col">Action</th></tr></thead><tbody id="business-owner-invitation-rows"></tbody></table></div>
             <p id="business-owner-invitations-status" class="status" role="status" aria-live="polite"></p>
           </section>
+        </section>
+        <section id="configuration-view" class="hidden" aria-labelledby="configuration-heading">
+          <div class="section-heading"><div><p class="eyebrow">OWNER-ONLY BUSINESS PROFILE</p><h2 id="configuration-heading">Business settings</h2></div></div>
+          <p class="scope-note">Update the registered business and currently signed-in branch names. Changes are checked against the names last loaded and recorded in the business audit history.</p>
+          <section class="panel" aria-labelledby="configuration-form-heading">
+            <h3 id="configuration-form-heading">Business and branch identity</h3>
+            <form id="configuration-form">
+              <label>Business name<input id="configuration-business-name" required minlength="2" maxlength="120" autocomplete="organization"></label>
+              <label>Current branch name<input id="configuration-shop-name" required minlength="2" maxlength="120" autocomplete="organization-title"></label>
+              <button id="configuration-submit" class="primary" type="submit">Save names</button>
+            </form>
+            <p id="configuration-status" class="status" role="status" aria-live="polite"></p>
+          </section>
+          <section class="panel evidence-panel"><h3>Configuration scope</h3><p id="configuration-evidence" class="scope-note"></p><p>Language, currency, tax, compliance, product pricing and synchronization policy are not changed here.</p></section>
         </section>
       </section>
       <footer><span>Warm Tea Theme</span><span>Financial figures are shown with their evidence and sync limits.</span></footer>

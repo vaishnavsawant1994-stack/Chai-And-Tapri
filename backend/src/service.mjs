@@ -666,6 +666,77 @@ export class SyncService {
     });
   }
 
+  async businessConfiguration(actor) {
+    requireOwner(actor);
+    return withTransaction(this.pool, async (c) => {
+      await c.query("SELECT set_config('app.current_shop',$1,true)", [actor.shop_id]);
+      await c.query("SELECT set_config('app.current_business',$1,true)", [actor.business_id]);
+      await c.query("SELECT set_config('app.current_user',$1,true)", [actor.user_id]);
+      const owner = await c.query(`SELECT 1 FROM business_memberships
+        WHERE business_id=$1 AND user_id=$2 AND role='owner'`, [actor.business_id, actor.user_id]);
+      if (!owner.rowCount) throw new ApiError(403, 'business_owner_access_required');
+      const result = await c.query(`SELECT b.display_name AS business_name,s.display_name AS shop_name
+        FROM businesses b JOIN shops s ON s.business_id=b.business_id
+        WHERE b.business_id=$1 AND s.shop_id=$2 AND s.archived_at IS NULL`, [actor.business_id, actor.shop_id]);
+      if (!result.rowCount) throw new ApiError(404, 'business_configuration_not_found');
+      return {
+        businessId: actor.business_id,
+        shopId: actor.shop_id,
+        businessName: result.rows[0].business_name,
+        shopName: result.rows[0].shop_name,
+        editable: ['businessName', 'shopName'],
+        evidence: 'Names are server-side business and current-branch labels only. This does not configure local language, prices, tax, compliance, catalogue or sync policy.'
+      };
+    });
+  }
+
+  async updateBusinessConfiguration(actor, { expectedBusinessName, businessName, expectedShopName, shopName }) {
+    requireOwner(actor);
+    const validName = (value) => typeof value === 'string' && value.trim().length >= 2 && value.trim().length <= 120;
+    if ((businessName === undefined && shopName === undefined) ||
+        (businessName !== undefined && (!validName(businessName) || !validName(expectedBusinessName))) ||
+        (shopName !== undefined && (!validName(shopName) || !validName(expectedShopName)))) {
+      throw new ApiError(400, 'invalid_business_configuration');
+    }
+    const nextBusinessName = businessName?.trim();
+    const nextShopName = shopName?.trim();
+    return withTransaction(this.pool, async (c) => {
+      await c.query("SELECT set_config('app.current_shop',$1,true)", [actor.shop_id]);
+      await c.query("SELECT set_config('app.current_business',$1,true)", [actor.business_id]);
+      await c.query("SELECT set_config('app.current_user',$1,true)", [actor.user_id]);
+      const owner = await c.query(`SELECT 1 FROM business_memberships
+        WHERE business_id=$1 AND user_id=$2 AND role='owner'`, [actor.business_id, actor.user_id]);
+      if (!owner.rowCount) throw new ApiError(403, 'business_owner_access_required');
+      const business = await c.query('SELECT display_name FROM businesses WHERE business_id=$1 FOR UPDATE', [actor.business_id]);
+      const shop = await c.query(`SELECT display_name FROM shops WHERE business_id=$1 AND shop_id=$2 AND archived_at IS NULL FOR UPDATE`, [actor.business_id, actor.shop_id]);
+      if (!business.rowCount || !shop.rowCount) throw new ApiError(404, 'business_configuration_not_found');
+      const previousBusinessName = business.rows[0].display_name;
+      const previousShopName = shop.rows[0].display_name;
+      if (businessName !== undefined && previousBusinessName !== expectedBusinessName.trim()) throw new ApiError(409, 'business_configuration_conflict');
+      if (shopName !== undefined && previousShopName !== expectedShopName.trim()) throw new ApiError(409, 'business_configuration_conflict');
+      const businessChanged = nextBusinessName !== undefined && nextBusinessName !== previousBusinessName;
+      const shopChanged = nextShopName !== undefined && nextShopName !== previousShopName;
+      if (businessChanged) {
+        await c.query('UPDATE businesses SET display_name=$2 WHERE business_id=$1', [actor.business_id, nextBusinessName]);
+        await c.query(`INSERT INTO business_branch_audit(business_id,shop_id,actor_user_id,action,details)
+          VALUES($1,$2,$3,'business_profile_updated',$4::jsonb)`, [actor.business_id, actor.shop_id, actor.user_id,
+          JSON.stringify({ field: 'businessName', previousValue: previousBusinessName, value: nextBusinessName })]);
+      }
+      if (shopChanged) {
+        await c.query('UPDATE shops SET display_name=$3 WHERE business_id=$1 AND shop_id=$2', [actor.business_id, actor.shop_id, nextShopName]);
+        await c.query(`INSERT INTO business_branch_audit(business_id,shop_id,actor_user_id,action,details)
+          VALUES($1,$2,$3,'branch_renamed',$4::jsonb)`, [actor.business_id, actor.shop_id, actor.user_id,
+          JSON.stringify({ previousName: previousShopName, displayName: nextShopName })]);
+      }
+      return {
+        businessId: actor.business_id, shopId: actor.shop_id,
+        businessName: nextBusinessName ?? previousBusinessName,
+        shopName: nextShopName ?? previousShopName,
+        state: businessChanged || shopChanged ? 'updated' : 'unchanged'
+      };
+    });
+  }
+
   async createBusinessBranch(actor, { displayName, deviceLabel }) {
     requireOwner(actor);
     if (typeof displayName !== 'string' || displayName.trim().length < 2 || displayName.trim().length > 120 ||

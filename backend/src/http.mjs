@@ -107,6 +107,16 @@ export function createApiServer(service) {
         const actor=await service.authenticate(token,url.searchParams.get('shopId'));
         return json(res,200,await service.ownerBranches(actor));
       }
+      if(req.method==='GET'&&url.pathname==='/v1/dashboard/configuration') {
+        const actor=await service.authenticate(token,url.searchParams.get('shopId'));
+        return json(res,200,await service.businessConfiguration(actor));
+      }
+      if(req.method==='PATCH'&&url.pathname==='/v1/dashboard/configuration') {
+        const body=await readBody(req);
+        if(!hasExactKeys(body,['shopId','expectedBusinessName','businessName','expectedShopName','shopName'])) throw new ApiError(400,'invalid_business_configuration');
+        const actor=await service.authenticate(token,body.shopId);
+        return json(res,200,await service.updateBusinessConfiguration(actor,body));
+      }
       if(req.method==='GET'&&url.pathname==='/v1/dashboard/owner-invitations') {
         const actor=await service.authenticate(token,url.searchParams.get('shopId'));
         return json(res,200,await service.businessOwnerInvitations(actor));

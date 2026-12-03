@@ -14,6 +14,7 @@ import { formatQuantity } from './quantity-format.mjs';
   let activeView = 'overview';
   let auditBeforeRevision = null;
   let conflictsBefore = null;
+  let configurationSnapshot = null;
   const reportSnapshots = new Map();
 
   const money = (paise) => new Intl.NumberFormat('en-IN', {
@@ -61,7 +62,8 @@ import { formatQuantity } from './quantity-format.mjs';
     const shifts = view === 'shifts';
     const staff = view === 'staff';
     const branches = view === 'branches';
-    $('refresh-button').textContent = overview ? 'Refresh' : insights ? 'Refresh insights' : products ? 'Refresh products' : inventory ? 'Refresh inventory' : suppliers ? 'Refresh suppliers' : customers ? 'Refresh customer balances' : activity ? 'Refresh sales activity' : cashflow ? 'Refresh money movements' : profit ? 'Refresh profit readiness' : audit ? 'Refresh event history' : conflicts ? 'Refresh sync conflicts' : shifts ? 'Refresh shifts' : staff ? 'Refresh staff access' : 'Refresh branches';
+    const configuration = view === 'configuration';
+    $('refresh-button').textContent = overview ? 'Refresh' : insights ? 'Refresh insights' : products ? 'Refresh products' : inventory ? 'Refresh inventory' : suppliers ? 'Refresh suppliers' : customers ? 'Refresh customer balances' : activity ? 'Refresh sales activity' : cashflow ? 'Refresh money movements' : profit ? 'Refresh profit readiness' : audit ? 'Refresh event history' : conflicts ? 'Refresh sync conflicts' : shifts ? 'Refresh shifts' : staff ? 'Refresh staff access' : configuration ? 'Refresh settings' : 'Refresh branches';
     $('overview-view').classList.toggle('hidden', !overview);
     $('insights-view').classList.toggle('hidden', !insights);
     $('products-view').classList.toggle('hidden', !products);
@@ -76,6 +78,7 @@ import { formatQuantity } from './quantity-format.mjs';
     $('shifts-view').classList.toggle('hidden', !shifts);
     $('staff-view').classList.toggle('hidden', !staff);
     $('branches-view').classList.toggle('hidden', !branches);
+    $('configuration-view').classList.toggle('hidden', !configuration);
     $('overview-tab').classList.toggle('active', overview);
     $('overview-tab').setAttribute('aria-current', overview ? 'page' : 'false');
     $('insights-tab').classList.toggle('active', insights);
@@ -104,6 +107,8 @@ import { formatQuantity } from './quantity-format.mjs';
     $('staff-tab').setAttribute('aria-current', staff ? 'page' : 'false');
     $('branches-tab').classList.toggle('active', branches);
     $('branches-tab').setAttribute('aria-current', branches ? 'page' : 'false');
+    $('configuration-tab').classList.toggle('active', configuration);
+    $('configuration-tab').setAttribute('aria-current', configuration ? 'page' : 'false');
   }
 
   function captureReport(view, title, scopeId, metricsId, evidenceIds) {
@@ -838,9 +843,28 @@ import { formatQuantity } from './quantity-format.mjs';
     }
   }
 
+  async function loadConfiguration() {
+    if (!session || !activeShopId) return;
+    const button = $('refresh-button'); button.disabled = true;
+    setStatus($('configuration-status'), 'Loading business settings…');
+    try {
+      configurationSnapshot = await request(`/v1/dashboard/configuration?shopId=${encodeURIComponent(activeShopId)}`, {
+        headers: { authorization: `Bearer ${session.token}` }
+      });
+      $('configuration-business-name').value = configurationSnapshot.businessName;
+      $('configuration-shop-name').value = configurationSnapshot.shopName;
+      $('configuration-evidence').textContent = configurationSnapshot.evidence;
+      setStatus($('configuration-status'), `Loaded names for ${configurationSnapshot.shopId}.`, 'success');
+    } catch (error) {
+      setStatus($('configuration-status'), showError(error), 'error');
+      if (/unauthorized|shop_access_denied|business_owner_access_required|owner_access_required/.test(showError(error))) signOutLocally();
+    } finally { button.disabled = false; }
+  }
+
   function signOutLocally() {
     session = null;
     activeShopId = null;
+    configurationSnapshot = null;
     reportSnapshots.clear();
     $('staff-invite-token').textContent = '';
     $('staff-invite-result').classList.add('hidden');
@@ -902,6 +926,7 @@ import { formatQuantity } from './quantity-format.mjs';
     else if (!$('conflicts-view').classList.contains('hidden')) loadConflicts();
     else if (!$('shifts-view').classList.contains('hidden')) loadShifts();
     else if (!$('staff-view').classList.contains('hidden')) loadStaff();
+    else if (!$('configuration-view').classList.contains('hidden')) loadConfiguration();
     else if (!$('branches-view').classList.contains('hidden')) loadBranches();
     else loadOverview();
   });
@@ -940,6 +965,35 @@ import { formatQuantity } from './quantity-format.mjs';
   $('shifts-tab').addEventListener('click', () => { setView('shifts'); loadShifts(); });
   $('staff-tab').addEventListener('click', () => { setView('staff'); loadStaff(); });
   $('branches-tab').addEventListener('click', () => { setView('branches'); loadBranches(); });
+  $('configuration-tab').addEventListener('click', () => { setView('configuration'); loadConfiguration(); });
+  $('configuration-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!session || !activeShopId || !configurationSnapshot) return;
+    const submit = $('configuration-submit'); submit.disabled = true;
+    setStatus($('configuration-status'), 'Saving names and audit history…');
+    try {
+      const result = await request('/v1/dashboard/configuration', {
+        method: 'PATCH', headers: { authorization: `Bearer ${session.token}` },
+        body: JSON.stringify({
+          shopId: activeShopId,
+          expectedBusinessName: configurationSnapshot.businessName,
+          businessName: $('configuration-business-name').value.trim(),
+          expectedShopName: configurationSnapshot.shopName,
+          shopName: $('configuration-shop-name').value.trim()
+        })
+      });
+      configurationSnapshot = { ...configurationSnapshot, businessName: result.businessName, shopName: result.shopName };
+      $('configuration-business-name').value = result.businessName;
+      $('configuration-shop-name').value = result.shopName;
+      setStatus($('configuration-status'), result.state === 'updated' ? 'Business profile updated and recorded in the audit history.' : 'Names are unchanged; no audit event was added.', 'success');
+      if (result.state === 'updated') await loadBranches();
+    } catch (error) {
+      setStatus($('configuration-status'), showError(error), 'error');
+      if (/business_configuration_conflict/.test(showError(error))) {
+        setStatus($('configuration-status'), 'Another owner changed these names. Reload settings before editing again.', 'error');
+      } else if (/unauthorized|shop_access_denied|business_owner_access_required|owner_access_required/.test(showError(error))) signOutLocally();
+    } finally { submit.disabled = false; }
+  });
   $('business-owner-invite-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!session || !activeShopId) return;
