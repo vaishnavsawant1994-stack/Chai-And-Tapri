@@ -2,6 +2,10 @@
 
 The complete API 37 `Tapri_Recovery_Isolated` connected instrumentation suite passed **161/161**, 0 failures/errors/skips, including `returningAfterBackgroundTimeoutClearsSessionAndRoutesToLocalSignIn`. Kotlin/JVM **114/114**, APK assembly passed, and lint reported 0 errors / 213 warnings. GitHub Actions run [47144505234](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47144505234) passed the configured backend PostgreSQL, prototype and Android build/test/lint jobs. The serial test runner now works when invoked from the repository root; a root `--dry-run` verified task configuration. This only qualifies the tested emulator paths; Wave 1 physical/key-loss/hard-interruption/review gates and remaining Wave 2–6 scope remain open. See [regression report](ANDROID-REGRESSION-2026-12-03.md).
 
+## CAT-051B current-source clean-install recovery — 3 December 2026
+
+On the dedicated API 37 AVD, the real SAF export/restore test passed 1/1, and the opt-in restore test passed 1/1 after the target package was confirmed absent. The clean install restored the preserved 303,228-byte synthetic archive and reconciled orders, cash, refund/credit, repayment, pending UPI, inventory, audit/payment/outbox history, replay idempotency and usable local Keystore key material. Local ignored archive hash and JUnit path are recorded in the [CAT-051B report](CAT-051B-IMPLEMENTATION-REPORT.md). Physical cross-device/person, hard power/storage failure, hardware Keystore invalidation, OEM transfer and independent review gates remain open.
+
 ## CT-04 runtime permission grant — focused API 37 verification — 3 December 2026
 
 Added a UI instrumentation case that opens Android's permission dialog from CT-04, grants microphone and Bluetooth access through the visible prompt, and confirms the page refreshes to Granted. Focused API 37 test passed **1/1**; this new test has not yet been included in a subsequent complete suite. This qualifies permission-result UI handling only, not microphone capture or Bluetooth audio routing. See [CT-04 report](CT-04-DEVICE-PERMISSIONS-REPORT.md).

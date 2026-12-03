@@ -9,6 +9,8 @@ After the CT-03 background session lock change, the current source passed the co
 
 Follow-up focused test: CT-04 now passes a direct visible runtime-permission grant path on API 37 (**1/1**). The full 161-test run predates this test-only addition; the new total has not been requalified as a complete run. See [CT-04 report](specs/CT-04-DEVICE-PERMISSIONS-REPORT.md).
 
+CAT-051B current-source recovery follow-up: on the dedicated API 37 AVD, actual SAF export/restore passed 1/1 and clean-install restore passed 1/1 after verifying the app package was absent and preserving the encrypted synthetic archive outside app data. The drill checked transaction, payment, credit, inventory, audit, outbox, replay and new local-key state. It does not qualify physical cross-device recovery, hardware key invalidation, power/storage failure, or independent security review. Details and hash: [CAT-051B report](specs/CAT-051B-IMPLEMENTATION-REPORT.md).
+
 ## 26 November 2026 — owner branch lifecycle continuation
 
 OW-14 now includes audited replacement-device registration and branch rename in addition to branch creation/revocation. Migration 008 adds structured old/new-name details to append-only branch audit records. The rename route uses an expected-name stale-edit guard and does not alter financial or sync revision state. Latest local restricted-role PostgreSQL backend suite: **45/45**, 0 skipped, migrations 001–008; browser visual authorization remains pending. See [OW-14 report](specs/OW-14-BRANCH-MANAGEMENT-REPORT-2026-11-26.md). This does not establish full branch consolidation, transfers, archive, or production readiness.

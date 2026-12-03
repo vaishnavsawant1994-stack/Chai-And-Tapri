@@ -2,6 +2,10 @@
 
 This directory contains the native Android shopkeeper application. It now connects a substantial set of synthetic-test-qualified counter, product, stock, customer credit, procurement, cash, staff, closing, reporting, recovery and sync workflows to encrypted local persistence. The overall 32-screen plan remains partial; Android speech is operator-started, one utterance at a time, and reviewed before application. This is not a production POS or a qualified continuous Bluetooth counter.
 
+## CAT-051B recovery drill — current source, 3 December 2026
+
+On the dedicated API 37 `Tapri_Recovery_Clean_2026` AVD, the current-source SAF export/restore UI passed 1/1 and clean-install restore passed 1/1 using the exact preserved synthetic archive in Downloads. JUnit: `app/build/outputs/androidTest-results/connected/debug/TEST-Tapri_Recovery_Clean_2026(AVD) - 17.xml`; archive hash and financial/inventory reconciliation detail are in [`CAT-051B-IMPLEMENTATION-REPORT.md`](../specs/CAT-051B-IMPLEMENTATION-REPORT.md). This is same-AVD emulator evidence; cross-device/person, physical key loss, hard power/storage failure and independent review remain open.
+
 ## 3 December 2026 — latest Android session-lock regression
 
 On the API 37 `Tapri_Recovery_Isolated` AVD, the complete connected instrumentation suite passed **161/161** (0 failures/errors/skips) after adding the five-minute background session lock. Kotlin/JVM **114/114**; `assembleDebug`, `assembleDebugAndroidTest`, and `lintDebug` passed; lint reported 0 errors / 213 warnings. See [`ANDROID-REGRESSION-2026-12-03.md`](../specs/ANDROID-REGRESSION-2026-12-03.md) for evidence and scope. Physical devices, Bluetooth microphone routing, noisy-shop trials, and production/security review remain unqualified.

@@ -6,6 +6,10 @@ After the CT-03 background session-lock change, the full serial-pinned API 37 in
 
 The complete product remains in development. Physical Bluetooth and shop testing, independent security review, real cross-device recovery, full planned screen/module coverage, and production deployment remain unqualified. Node/backend tests were not rerun locally for this Android-only change.
 
+### CAT-051B current-source clean-install recovery drill
+
+On the separate API 37 `Tapri_Recovery_Clean_2026` AVD, current-source SAF export/restore passed **1/1**, followed by clean-install restore from the preserved encrypted Downloads artifact **1/1**. The app package was absent before Gradle installed a fresh copy. The restore assertions reconciled the synthetic order, tender/refund/credit/repayment, pending UPI, stock, audit, payment, outbox, idempotency and local-key state. Archive size: 303,228 bytes; SHA-256 `2014FEBBFD5AF16B1191F6732B450C0D2E3FD50089058172E7F6B4E20E01BB80`; local ignored evidence under `test-evidence/2026-12-03/cat051b-clean-install/`. The artifact is not committed. This qualifies the tested same-AVD synthetic recovery path only; see [CAT-051B implementation report](CAT-051B-IMPLEMENTATION-REPORT.md).
+
 ### CT-04 follow-up — runtime permission grant UI
 
 The new API 37 focused test `devicePermissionsScreenRefreshesAfterRuntimePermissionGrant` passed **1/1**. It tapped the CT-04 request control, accepted the microphone and Bluetooth system prompts, and verified the screen refreshed to show both permissions granted. The expanded suite now has one additional tested method; the full 161-test run above predates this test-only addition. Audio capture, Bluetooth microphone source, and physical device behavior remain unqualified. See [CT-04 report](CT-04-DEVICE-PERMISSIONS-REPORT.md).
