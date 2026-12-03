@@ -13,7 +13,8 @@ Migration `011_business_profile_configuration.sql` extends the audit action cons
 - Local backend suite: **37 passed, 0 failed, 10 PostgreSQL-dependent skipped**; the new live-database integration case is among the skips.
 - `node --check` passed for service, HTTP and changed backend tests.
 - Dashboard route/static test passed with configuration panel and endpoint assertions.
-- PostgreSQL migration, permissions and service integration are pending hosted CI. Local Docker/PostgreSQL is not configured in this environment.
+- GitHub Actions run [47102186706](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47102186706) passed: PostgreSQL backend **47/47**, 0 skipped; prototype **52/52**; Android JVM tests, debug/test APK assembly and lint all passed (Gradle task completed in 2m20s). This includes migration 011 and the database-backed authorization, conflict, tenant isolation and audit assertions.
+- Local Docker/PostgreSQL is not configured in this environment; the database-backed verification ran in the repository's isolated PostgreSQL 17 CI service.
 - Browser visual review remains pending the existing authorization gate.
 
 ## Limits and next work
