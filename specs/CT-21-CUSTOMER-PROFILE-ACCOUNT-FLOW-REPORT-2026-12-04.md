@@ -18,4 +18,8 @@ Phone capture remains optional and requires the existing explicit consent checkb
 
 ## Remaining work
 
-The directory creation and account-link flows are emulator-tested, but end-to-end selection of a newly created profile in Quick Sale and Payment remains a separate integration test opportunity. This is a connected workflow improvement, not completion of CT-21/22, Wave 2, or the six-wave product.
+The directory creation, account-link, and new-profile-to-Quick-Sale Udhar paths are emulator-tested. The equivalent Payment-screen customer profile path, every tender/correction combination, and broader CRM remain open. This is a connected workflow improvement, not completion of CT-21/22, Wave 2, or the six-wave product.
+
+## Connected customer creation to Quick Sale Udhar
+
+The synthetic API 37 journey `quickSaleCanCreateCustomerProfileAndContinueUdharCheckout` passed **1/1**. From a staged Quick Sale, it opens the empty customer picker, opens the customer directory, creates a named profile with an application-generated opaque ID, returns to the still-staged cart, selects the new profile for Udhar, and commits the sale. Reopened encrypted storage confirms the order is credit-tendered, the full amount is attached to that profile's receivable, stock is reduced once, and the ledger status is `receivable`. No production screen logic changed for this test-only slice. It does not qualify every tender path or the complete CT-21/Quick Sale modules.

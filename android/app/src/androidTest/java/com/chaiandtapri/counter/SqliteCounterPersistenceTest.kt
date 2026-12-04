@@ -6792,6 +6792,89 @@ class SqliteCounterPersistenceTest {
         }
     }
 
+    @Test fun quickSaleCanCreateCustomerProfileAndContinueUdharCheckout() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        LocalSessionState.establish("Synthetic CT-21 Quick Sale Owner")
+        val setup = CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true)
+        assertTrue(setup.saveProduct(TapriProduct("ct21_new_profile_tea", "Profile Link Tea", "Chai", 1250, priceConfirmed = true)).contains("Product saved"))
+        assertTrue(setup.confirmOpeningStock("ct21_new_profile_tea", 5, "synthetic customer-link checkout", "ct21-new-profile-stock").contains("5 units"))
+        setup.close()
+
+        val sale = instrumentation.startActivitySync(Intent(context, QuickSaleActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        var directory: Activity? = null
+        try {
+            fun node(prefix: String): AccessibilityNodeInfo {
+                repeat(100) {
+                    val root = instrumentation.uiAutomation.rootInActiveWindow
+                    fun find(current: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+                        if (current == null) return null
+                        if (current.text?.toString()?.startsWith(prefix, ignoreCase = true) == true) return AccessibilityNodeInfo.obtain(current)
+                        for (index in 0 until current.childCount) current.getChild(index)?.let { child ->
+                            val found = try { find(child) } finally { child.recycle() }
+                            if (found != null) return found
+                        }
+                        return null
+                    }
+                    val found = try { find(root) } finally { root?.recycle() }
+                    found?.let { return it }
+                    Thread.sleep(100)
+                }
+                throw AssertionError("CT-21 Quick Sale UI element not found: $prefix")
+            }
+            fun click(prefix: String) {
+                val target = node(prefix)
+                try { assertTrue("Unable to select $prefix", target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) }
+                finally { target.recycle() }
+            }
+            fun enter(hint: String, value: String) {
+                val target = node(hint)
+                try {
+                    assertTrue("Unable to enter $hint", target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                    }))
+                } finally { target.recycle() }
+            }
+
+            click("Profile Link Tea")
+            click("Checkout")
+            click("Udhar")
+            val directoryMonitor = instrumentation.addMonitor(CustomerCreditActivity::class.java.name, null, false)
+            click("Open customer directory")
+            directory = instrumentation.waitForMonitorWithTimeout(directoryMonitor, 5_000) as? CustomerCreditActivity
+            assertNotNull("Quick Sale should open the customer directory", directory)
+            click("Add customer")
+            click("Create new customer")
+            enter("Customer name", "Counter Udhar Customer")
+            click("Save profile")
+            click("Back")
+
+            val profileStore = CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true)
+            val profile = profileStore.customerProfiles().single()
+            assertEquals("Counter Udhar Customer", profile.displayName)
+            assertTrue(profile.customerId.startsWith("cust-"))
+            profileStore.close()
+
+            click("Checkout")
+            click("Udhar")
+            click("Counter Udhar Customer")
+            val saved = CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true)
+            try {
+                val order = saved.allOrders().single()
+                assertEquals(1250, order.salePaise)
+                assertEquals(Payment.CREDIT, order.payment)
+                assertEquals(profile.customerId, saved.customerCredits().single().customerId)
+                assertEquals(1250, saved.creditBalance(profile.customerId))
+                assertEquals(4, saved.stockLevels()["ct21_new_profile_tea"])
+                assertEquals("receivable", saved.paymentHistory().single().status)
+            } finally { saved.close() }
+        } finally {
+            instrumentation.runOnMainSync { directory?.finish(); sale.finish(); LocalSessionState.clear() }
+            context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        }
+    }
+
     @Test fun quickSaleUiRecordsCashAndUpiPendingAsDifferentPaymentStates() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

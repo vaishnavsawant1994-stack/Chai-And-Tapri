@@ -62,3 +62,7 @@ After rebooting the isolated API 37 emulator, the synthetic existing-credit-acco
 ## Superseding API 37 regression - 4 December 2026
 
 The full current-source Android instrumentation suite passed **171/171**, 0 failures/errors/skips, after the focused CT-21 profile-link journey passed **1/1**. The broad suite included both the existing customer-profile creation screen flow and customer credit/profile history cases. Kotlin/JVM **123/123**, debug and instrumentation APK assembly, and lint passed (0 errors / 218 warnings). GitHub Actions [run 47285702867](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47285702867) passed configured browser, PostgreSQL backend, and Android JVM/build/lint jobs; hosted CI does not run emulator instrumentation. Full product and release gates remain open.
+
+## CT-21 to Quick Sale customer-link integration - 4 December 2026
+
+A further focused API 37 test passed **1/1** for the complete new-profile Udhar path: from staged cart, open customer picker and directory, create an opaque-ID profile, return to the cart, select the new customer, and post the receivable. Encrypted persistence assertions verified sale amount/tender, customer balance, and one stock decrement. This new test was added after the 171/171 full regression; no new full-suite result is claimed. The Payment-screen profile path and full feature scope remain unqualified.
