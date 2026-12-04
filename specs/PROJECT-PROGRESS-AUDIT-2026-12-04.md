@@ -2,11 +2,11 @@
 
 **Date:** 4 December 2026  
 **Repository:** `vaishnavsawant1994-stack/Chai-And-Tapri`  
-**Scope:** Current source through the CT-27 verified handover-recipient UI change and OW-05 product-loading status UTF-8 correction.
+**Scope:** Current source through the CT-27 verified handover-recipient UI change, OW-05 product-loading status UTF-8 correction, and CT-21 generated customer IDs/legacy credit linking.
 
 ## Additional Android workflow — CT-21 customer profiles
 
-New customer profiles receive a generated opaque ID, and existing unprofiled credit IDs can be selected for explicit profile linking. Kotlin/JVM **123/123**, debug/instrumentation APK builds pass, lint **0 errors / 218 warnings**. API 37 UI attempts were blocked by a recurring Pixel Launcher ANR overlay; no UI success or full instrumentation pass is claimed. CT-21 remains partial. See [CT-21 report](CT-21-CUSTOMER-PROFILE-ACCOUNT-FLOW-REPORT-2026-12-04.md).
+New customer profiles receive a generated opaque ID, and existing unprofiled credit IDs can be selected for explicit profile linking. Kotlin/JVM **123/123**, debug/instrumentation APK builds pass, lint **0 errors / 218 warnings**. GitHub Actions [run 47277806833](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47277806833) passed browser, PostgreSQL backend, and Android JVM/build/lint jobs. API 37 UI attempts were blocked by a recurring Pixel Launcher ANR overlay; no UI success or full instrumentation pass is claimed. CT-21 remains partial. See [CT-21 report](CT-21-CUSTOMER-PROFILE-ACCOUNT-FLOW-REPORT-2026-12-04.md).
 
 ## Additional owner-web correction — OW-05
 
