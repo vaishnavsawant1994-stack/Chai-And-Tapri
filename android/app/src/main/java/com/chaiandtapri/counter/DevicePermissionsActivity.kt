@@ -54,7 +54,7 @@ class DevicePermissionsActivity : ComponentActivity() {
         content.addView(label("Camera · ${permissionState(Manifest.permission.CAMERA)}", 17f))
         content.addView(label("Used only when you choose Scan product with camera in Quick Sale. The camera scanner reads product codes locally; it does not read payment QR codes or save images. Typed and paired-scanner fallback remain available.", 14f))
         content.addView(label("Notifications · ${notificationPermissionState()}", 17f))
-        content.addView(label("This optional permission prepares Android notification access; shop events are not yet delivered as system notifications in this prototype. Current alerts remain inside the app, and denying access never blocks sales or payments.", 14f))
+        content.addView(label("This optional permission lets you send a private, generic reminder from Business Alerts when you explicitly request it. It contains no shop or payment details and is not sent automatically. Current alerts remain inside the app, and denying access never blocks sales or payments.", 14f))
         content.addView(label("Files · No broad storage permission requested", 17f))
         content.addView(label("Encrypted backup and restore use Android's document picker.", 14f))
         status = label(message ?: "Permission status refreshed from Android.", 14f)

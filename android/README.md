@@ -2,7 +2,7 @@
 
 ## CT-04 optional notification permission ? 4 December 2026
 
-Device Permissions declares `POST_NOTIFICATIONS` and requests it only after an explicit tap on Android 13+. The screen discloses that this prototype does not deliver shop events as system notifications, so current alerts remain in-app and denying access does not block selling. Focused visible API 37 tests passed 2/2; Kotlin/JVM 118/118, APK/test APK assembly passed, lint 0 errors / 214 warnings, and Node prototype 52/52 passed. Full Android regression remains unqualified because 44 of 165 headless-AVD UI tests failed with `System UI isn't responding`. See [CT-04 report](../specs/CT-04-NOTIFICATION-PERMISSION-REPORT-2026-12-04.md).
+Device Permissions declares `POST_NOTIFICATIONS` and requests it only after an explicit tap on Android 13+. The permission-only slice initially left all alerts in-app; CT-30 later added an explicitly triggered generic reminder notification. Automatic/background delivery is still not implemented, and denying access does not block selling. See [CT-04 report](../specs/CT-04-NOTIFICATION-PERMISSION-REPORT-2026-12-04.md) and [CT-30 reminder report](../specs/CT-30-PRIVATE-NOTIFICATION-REPORT-2026-12-04.md).
 
 
 ## Current-source API 37 regression after accessibility cleanup ? 4 December 2026
@@ -456,3 +456,7 @@ The repository workflow `.github/workflows/ci.yml` runs prototype Node tests, ba
 ## CT-03 background session lock — 3 December 2026
 
 The Android application uses lifecycle callbacks to lock its volatile local owner/staff session after five minutes in the background and send the returning user to local access. Screen-to-screen navigation is not intended to count as background time. This is not a foreground idle timeout and does not qualify remote identity/revocation or production security. Focused API 37 Home/background/return instrumentation passed 1/1; Kotlin/JVM 114/114; APK build tasks passed; lint 0 errors. The broad connected suite was interrupted for this increment. See the [CT-03 background session lock report](../specs/CT-03-BACKGROUND-SESSION-LOCK-REPORT-2026-12-03.md).
+
+## CT-30 private reminder notification (4 December 2026)
+
+The Business Alerts screen can send a generic, private Android reminder only after an operator taps the action and only when local alerts exist. The reminder contains no shop, product, customer, supplier, order, payment, or amount details. Android 13+ permission is optional; when unavailable, alerts remain in-app. No automatic/background notification delivery is implemented. Current evidence: focused API 37 UI test 1/1; Kotlin/JVM 75/75; Node 52/52; APK assembly and lint pass (0 lint errors / 215 warnings). See `../specs/CT-30-PRIVATE-NOTIFICATION-REPORT-2026-12-04.md`.

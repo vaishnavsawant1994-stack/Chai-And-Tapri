@@ -18,4 +18,4 @@
 
 ## Scope and remaining work
 
-This slice qualifies permission handling only. Business-alert-to-notification delivery, notification channels, notification preferences, and delivery/retry behavior are not implemented. The complete Android regression suite must be rerun on a stable visible emulator before a full-suite qualification claim. Physical device behavior and real-shop alert delivery remain unqualified.
+At the time of this permission-only slice, notification channels and business-alert delivery were not implemented. They were added later the same day as an explicit, generic reminder action; see [CT-30 private reminder report](CT-30-PRIVATE-NOTIFICATION-REPORT-2026-12-04.md). Automatic notification preferences and background delivery/retry remain unimplemented. This report's 165-test headless full-suite attempt is historical; later 164/164 API 37 suite results are documented in the accessibility cleanup report, and the notification slice itself received a focused test only. Physical device behavior and real-shop alert delivery remain unqualified.

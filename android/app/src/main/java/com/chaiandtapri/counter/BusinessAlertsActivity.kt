@@ -8,6 +8,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 
 /** CT-30 alerts derived only from the encrypted local business ledger. */
 class BusinessAlertsActivity : Activity() {
@@ -86,6 +87,17 @@ class BusinessAlertsActivity : Activity() {
                         if (alert.actionLabel != null && alert.destination != null) {
                             content.addView(button(alert.actionLabel) { startActivity(Intent(this, alert.destination)) })
                         }
+                    }
+                    if (alerts.isNotEmpty()) {
+                        content.addView(label("System reminders show no sale, payment, customer, supplier or product details. They only ask you to return to this screen.", 14f))
+                        content.addView(button("Send private reminder notification") {
+                            when (BusinessAlertNotification.postCurrentSummary(this, alerts.size)) {
+                                BusinessAlertNotification.Result.POSTED -> Toast.makeText(this, "Private reminder sent. Review details in Business Alerts.", Toast.LENGTH_LONG).show()
+                                BusinessAlertNotification.Result.NO_ALERTS -> Toast.makeText(this, "No current alerts to remind you about.", Toast.LENGTH_SHORT).show()
+                                BusinessAlertNotification.Result.PERMISSION_REQUIRED,
+                                BusinessAlertNotification.Result.DISABLED -> Toast.makeText(this, "Allow notifications in Device Permissions or Android settings first. In-app alerts remain available.", Toast.LENGTH_LONG).show()
+                            }
+                        })
                     }
                     content.addView(label("Low-stock alerts use only owner-configured thresholds and physically confirmed stock. Credit aging is not an overdue warning because due dates are not configured. Sync alerts use local outbox counts and non-sensitive background status; they do not prove server receipt. Only the owner can open Cloud Sync.", 14f))
                     content.addView(button("Refresh") { loadAlerts() })

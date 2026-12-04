@@ -2993,6 +2993,55 @@ class SqliteCounterPersistenceTest {
         }
     }
 
+    @Test fun businessAlertNotificationIsPermissionGatedAndContainsNoBusinessDetails() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val manager = context.getSystemService(android.app.NotificationManager::class.java)
+        manager.cancel(BusinessAlertNotification.NOTIFICATION_ID)
+        assertEquals(BusinessAlertNotification.Result.NO_ALERTS, BusinessAlertNotification.postCurrentSummary(context, 0))
+        context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true).use { model ->
+            assertTrue(model.saveProduct(TapriProduct("notification_tea", "Synthetic Tea Product", "Chai", 1500, true, false, true, reorderThreshold = 3)).startsWith("Product saved"))
+            assertTrue(model.confirmOpeningStock("notification_tea", 1, "synthetic notification test", "notification-test-stock").startsWith("Opening stock confirmed"))
+        }
+        LocalSessionState.establish("Synthetic Notification Owner")
+        val activity = instrumentation.startActivitySync(Intent(context, BusinessAlertsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            var action: Button? = null
+            repeat(50) {
+                instrumentation.runOnMainSync {
+                    fun visit(view: View) {
+                        if (view is Button && view.text.toString() == "Send private reminder notification") action = view
+                        if (view is ViewGroup) for (index in 0 until view.childCount) visit(view.getChildAt(index))
+                    }
+                    visit(activity.findViewById(android.R.id.content))
+                }
+                if (action == null) Thread.sleep(100)
+            }
+            assertNotNull("A current low-stock alert should offer an explicit notification action", action)
+            instrumentation.runOnMainSync { requireNotNull(action).performClick() }
+            val notificationsAllowed = android.os.Build.VERSION.SDK_INT < 33 ||
+                androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!notificationsAllowed || !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+                Thread.sleep(250)
+                assertTrue(manager.activeNotifications.none { it.id == BusinessAlertNotification.NOTIFICATION_ID })
+            } else {
+                val posted = manager.activeNotifications.single { it.id == BusinessAlertNotification.NOTIFICATION_ID }.notification
+                assertEquals("Shop reminders need review", posted.extras.getString(android.app.Notification.EXTRA_TITLE))
+                val body = posted.extras.getString(android.app.Notification.EXTRA_TEXT).orEmpty()
+                assertTrue(body.contains("current business alerts"))
+                assertFalse(body.contains("₹"))
+                assertFalse(body.contains("Synthetic Tea Product"))
+                assertEquals(BusinessAlertNotification.CHANNEL_ID, posted.channelId)
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            manager.cancel(BusinessAlertNotification.NOTIFICATION_ID)
+            LocalSessionState.clear()
+            context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        }
+    }
+
     @Test fun lowStockAlertReviewOpensInventoryWithoutChangingLedger() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

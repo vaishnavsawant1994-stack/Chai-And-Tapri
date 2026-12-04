@@ -1,3 +1,6 @@
+## Current-source CT-30 private reminder notification - 4 December 2026
+
+Added a user-triggered system reminder for current local CT-30 alerts. The notification is generic, private on the lock screen, detail-free, and opens manager-gated Business Alerts. It is not automatic/background delivery. Focused API 37 screen test 1/1 passed; Node 52/52; Kotlin/JVM 75/75; APK assembly passed; lint 0 errors / 215 warnings. Full Android instrumentation was not rerun. Physical-device notification behavior and broader product/security/release gates remain open. See [report](CT-30-PRIVATE-NOTIFICATION-REPORT-2026-12-04.md).
 ## Current-source CT-04 optional notification permission ? 4 December 2026
 
 Android 13+ notification permission is requested only after explicit user action; the screen discloses that system notification delivery is not implemented and retains in-app alert fallback. Visible API 37 focused tests 2/2 passed after final copy/button changes. Kotlin/JVM 118/118, debug/test APK assembly and lint PASS (0 errors / 214 warnings); Node prototype 52/52 passed. Full Android instrumentation attempt: 165 tests, 44 failures caused by `System UI isn't responding` on headless AVD; not qualified. See [CT-04 report](CT-04-NOTIFICATION-PERMISSION-REPORT-2026-12-04.md). Physical device notification behavior and alert delivery remain open.
