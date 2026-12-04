@@ -1,6 +1,7 @@
 import { buildOwnerReportCsv } from './report-export.mjs';
 import { collectOwnerAuditPages, OWNER_AUDIT_EXPORT_MAX_EVENTS } from './audit-export.mjs';
 import { formatQuantity } from './quantity-format.mjs';
+import { formatInventoryProductLabel } from './inventory-product-label.mjs';
 import { captureOwnerRequestScope, isOwnerRequestScopeCurrent, StaleOwnerResponseError } from './session-scope.mjs';
 
 (() => {
@@ -302,9 +303,11 @@ import { captureOwnerRequestScope, isOwnerRequestScopeCurrent, StaleOwnerRespons
         metric('Distinct accepted movements', String(data.movementCount), 'Deduplicated by movement ID')
       );
       const formatTime = (value) => value ? new Date(value).toLocaleString() : 'Not recorded';
+      const productLabels = new Map(data.products.map((product) => [product.productId, product.productName]));
+      const productLabel = (productId) => formatInventoryProductLabel(productId, productLabels.get(productId));
       const productRows = data.products.map((product) => {
         const row = document.createElement('tr');
-        const values = [product.productId, product.quantityState === 'known' ? formatQuantity(product.quantity, product.unitLabel) : '—', product.quantityState,
+        const values = [productLabel(product.productId), product.quantityState === 'known' ? formatQuantity(product.quantity, product.unitLabel) : '—', product.quantityState,
           product.lastReportedRevision === null ? '—' : String(product.lastReportedRevision), formatTime(product.lastReportedAt)];
         values.forEach((value) => { const cell = document.createElement('td'); cell.textContent = value; row.append(cell); });
         return row;
@@ -317,7 +320,7 @@ import { captureOwnerRequestScope, isOwnerRequestScopeCurrent, StaleOwnerRespons
       $('inventory-rows').replaceChildren(...productRows);
       const movementRows = data.recentMovements.map((movement) => {
         const row = document.createElement('tr');
-        const values = [movement.movementId, movement.productId, formatQuantity(`${movement.quantityDelta > 0 ? '+' : ''}${movement.quantityDelta}`, movement.unitLabel),
+        const values = [movement.movementId, productLabel(movement.productId), formatQuantity(`${movement.quantityDelta > 0 ? '+' : ''}${movement.quantityDelta}`, movement.unitLabel),
           movement.orderNumber === null ? '—' : `#${movement.orderNumber}`, String(movement.serverRevision), formatTime(movement.acceptedAt)];
         values.forEach((value) => { const cell = document.createElement('td'); cell.textContent = value; row.append(cell); });
         return row;
