@@ -13,7 +13,8 @@
 - The existing CT-04 notification-permission test initially failed in the full run because it asserted the old explanatory wording. The assertion was updated to match the current disclosure; rerunning both CT-04 and CT-30 focused tests passed **2/2**.
 - `node --test prototype/*.test.cjs`: **52/52 passed**.
 - `testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug`: **BUILD SUCCESSFUL**; Kotlin/JVM **75/75**, debug and instrumentation APK assembly passed, Android lint **0 errors / 215 warnings**.
-- A serial full API 37 suite run executed **166 tests: 142 passed, 24 failed, 0 errors/skips**. Twenty-three failures were blocked by repeated `System UI isn't responding` dialogs across unrelated UI flows; one was the stale CT-04 text assertion described above. The full suite is **not qualified** for this run. The added CT-30 test passed in that full attempt and both changed notification tests passed focused afterward. The AVD was headless (`-no-window`); no device data was wiped.
+- The first full headless API 37 attempt executed **166 tests: 142 passed, 24 failed, 0 errors/skips**. Twenty-three unrelated UI tests were blocked by repeated `System UI isn't responding` dialogs; one failure was a stale CT-04 disclosure assertion, which was corrected and passed focused afterward. That headless attempt was not qualified.
+- After a cold restart of the same AVD **without wiping its data**, the complete serial-pinned API 37 suite passed **166/166, 0 failures/errors/skips** in 10m52s using a windowed emulator. Both `devicePermissionsScreenRequestsOptionalNotificationAccess` and `businessAlertNotificationIsPermissionGatedAndContainsNoBusinessDetails` passed in the full suite. JUnit evidence: `../test-evidence/2026-12-04/ct30-private-notifications/full-windowed-api37.xml`.
 
 ## Limits
 
