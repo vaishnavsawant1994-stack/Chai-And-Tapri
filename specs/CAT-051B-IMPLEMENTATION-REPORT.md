@@ -1,5 +1,13 @@
 # CAT-051B - Backup, Restore, Recovery UI and Failure Qualification
 
+## Current-source interrupted-archive preservation - 4 December 2026
+
+Startup rollback previously deleted `$databaseName.restore-interrupted` before moving the active uncommitted replacement into that path. If that archive slot already held evidence from an earlier interrupted recovery, the next startup attempt could erase it.
+
+Recovery now checks for an existing interrupted database or SQLite sidecar (`-wal`, `-shm`, `-journal`) and fails closed before moving or deleting anything. The recovery journal remains pending, and all database candidates are preserved for deliberate resolution. Added synthetic API 37 instrumentation coverage that places distinct bytes in active, previous, and interrupted files, invokes recovery, and verifies all copies plus the pending journal remain unchanged.
+
+Focused test `restoreJournalPreservesAllCopiesWhenInterruptedArchiveAlreadyExists`: **1/1 passed**, 0 failures/errors/skips. Android JVM: **123/123 passed**; `testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest` passed; lint reported **0 errors / 218 warnings**. `connectedDebugAndroidTest` also passed the focused instrumentation test; the full instrumentation suite was not run for this exact change. The test uses synthetic file contents; it proves the collision guard, not physical power-loss behavior or independent security review.
+
 ## Current-source interrupted recovery-secret cleanup — 3 December 2026
 
 Restore and backup verification now clear the caller-supplied secret array even when maintenance admission is interrupted before the internal operation starts. Focused API 37 instrumentation passed 1/1; Kotlin/JVM 114/114; `testDebugUnitTest assembleDebug lintDebug` passed; lint 0 errors / 213 warnings. Full Android and Node/backend suites were not rerun. This is a local memory-cleanup path fix, not proof of physical memory erasure, key-loss recovery, or independent security qualification. Details: [focused report](CAT-051B-RECOVERY-SECRET-CLEANUP-REPORT-2026-12-03.md).

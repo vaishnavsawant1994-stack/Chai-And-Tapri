@@ -71,7 +71,10 @@ internal object RestoreRecoveryJournal {
             }
         } else if (previous.exists()) {
             val interrupted = context.getDatabasePath("$databaseName.restore-interrupted")
-            deleteFamily(interrupted)
+            check(!interrupted.exists() && !File(interrupted.path + "-wal").exists() &&
+                !File(interrupted.path + "-shm").exists() && !File(interrupted.path + "-journal").exists()) {
+                "An earlier interrupted restore archive already exists. All database copies were preserved; resolve recovery before retrying."
+            }
             if (active.exists()) check(moveFamily(active, interrupted)) { "Interrupted restore files could not be preserved for recovery." }
             check(moveFamily(previous, active)) { "Previous encrypted database could not be restored after interrupted replacement." }
             keyRotation?.let { SecureDatabaseKeyManager(context, active, it.keyNamespace).activateEnvelope(it.oldEnvelope) }
