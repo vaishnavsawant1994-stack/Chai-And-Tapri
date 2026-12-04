@@ -1473,6 +1473,10 @@ Customer profile creation now generates an opaque local ID; a separate selection
 
 The owner inventory snapshot and recent stock movements now display accepted catalogue names together with stable product IDs, with ID fallback when a name is unavailable. Owner-web syntax and label tests **2/2 passed**; backend Node **44 passed / 10 PostgreSQL-dependent skipped / 0 failed**; prototype Node **52/52 passed**. No browser visual review or local PostgreSQL integration was performed. OW-06 remains partial. See [OW-06 report](specs/OW-06-INVENTORY-PRODUCT-LABELS-REPORT-2026-12-04.md).
 
+## 4 December 2026 - CT-21 existing credit account profile-link UI
+
+Focused API 37 instrumentation passed **1/1** for linking a customer profile to an existing anonymous credit account. It verifies saved association and encrypted persistence while the pre-existing receivable, order count, and stock remain unchanged. A case-sensitive test lookup for the UI label was corrected to compare case-insensitively; production authorization behavior was not changed. The create-new-profile form and full instrumentation suite remain unqualified. CT-21 is still partial. See [CT-21 report](specs/CT-21-CUSTOMER-PROFILE-ACCOUNT-FLOW-REPORT-2026-12-04.md).
+
 ## 4 December 2026 - CAT-051B interrupted archive preservation
 
 Restore startup recovery no longer deletes a pre-existing interrupted archive before rollback. If the archive path or any SQLite sidecar is occupied, recovery stops without moving or deleting active/previous copies and leaves its journal pending for investigation. Synthetic API 37 instrumentation passed **1/1**, exercising the database and all three sidecar collision variants; Kotlin/JVM passed **123/123**, APK tasks passed, and lint reported **0 errors / 218 warnings**. The full instrumentation suite was not rerun. See [CAT-051B report](specs/CAT-051B-IMPLEMENTATION-REPORT.md).

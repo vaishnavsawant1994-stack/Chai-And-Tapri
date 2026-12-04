@@ -54,3 +54,7 @@ GitHub Actions [run 47272638256](https://github.com/vaishnavsawant1994-stack/Cha
 ## Next executable work
 
 Continue Wave 2 with a connected shopkeeper workflow and current-source regression evidence. First stabilize the API 37 instrumentation environment/test harness enough to run broad qualification without conflating launcher ANRs with product failures; then prioritize the next unfinished CT workflow from the tracker. Do not claim full Wave 2, Phase 0, physical Bluetooth, field, independent security, or production qualification from this focused CT-27 result.
+
+## Superseding CT-21 UI evidence - 4 December 2026
+
+After rebooting the isolated API 37 emulator, the synthetic existing-credit-account profile-linking journey passed **1/1**. The test verifies the manager-gated directory, explicit selection of an unlinked account, saved profile association, and persistence across encrypted-store reopen while preserving the account balance, order count, and stock. An initial test retry failed because its accessibility matcher treated Android's uppercase `ADD CUSTOMER` label as different text; the matcher now ignores case. This focused result does not supersede the still-pending create-new-profile UI test or constitute a full instrumentation regression. See the [CT-21 report](CT-21-CUSTOMER-PROFILE-ACCOUNT-FLOW-REPORT-2026-12-04.md).

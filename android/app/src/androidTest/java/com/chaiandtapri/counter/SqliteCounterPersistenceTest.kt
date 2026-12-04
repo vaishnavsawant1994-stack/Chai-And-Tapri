@@ -5823,13 +5823,15 @@ class SqliteCounterPersistenceTest {
         assertTrue(setup.quickSale(listOf("ct21_link_tea" to 1), "udhar", "legacy-credit-account", "ct21-link-credit").startsWith("Quick sale"))
         setup.close()
 
-        val activity = instrumentation.startActivitySync(Intent(context, CustomerCreditActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        LocalSessionState.establishStaff("ct21-link-manager", "Synthetic Customer Manager", StaffRole.MANAGER)
+        var activity: Activity? = null
         try {
+            activity = instrumentation.startActivitySync(Intent(context, CustomerCreditActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             fun awaitNode(text: String): AccessibilityNodeInfo {
                 repeat(100) {
                     val root = instrumentation.uiAutomation.rootInActiveWindow
                     fun walk(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-                        if (node.text?.toString() == text) return AccessibilityNodeInfo.obtain(node)
+                        if (node.text?.toString()?.equals(text, ignoreCase = true) == true) return AccessibilityNodeInfo.obtain(node)
                         for (index in 0 until node.childCount) node.getChild(index)?.let { child ->
                             val found = walk(child)
                             child.recycle()
@@ -5844,7 +5846,17 @@ class SqliteCounterPersistenceTest {
                     }
                     Thread.sleep(100)
                 }
-                throw AssertionError("Customer link option not found: $text")
+                val visible = mutableListOf<String>()
+                val root = instrumentation.uiAutomation.rootInActiveWindow
+                fun collect(node: AccessibilityNodeInfo) {
+                    node.text?.toString()?.takeIf(String::isNotBlank)?.let(visible::add)
+                    for (index in 0 until node.childCount) node.getChild(index)?.let { child ->
+                        collect(child)
+                        child.recycle()
+                    }
+                }
+                root?.let { collect(it); it.recycle() }
+                throw AssertionError("Customer link option not found: $text; authenticated=${LocalSessionState.authenticated}, manager=${LocalSessionState.isManager}, activityFinishing=${activity?.isFinishing}, visible=${visible.take(30).joinToString(" | ")}")
             }
             fun click(text: String) {
                 val node = awaitNode(text)
@@ -5877,7 +5889,7 @@ class SqliteCounterPersistenceTest {
                 assertEquals(3, reopened.stockLevels()["ct21_link_tea"])
             } finally { reopened.close() }
         } finally {
-            instrumentation.runOnMainSync { activity.finish() }
+            instrumentation.runOnMainSync { activity?.finish(); LocalSessionState.clear() }
             context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
         }
     }

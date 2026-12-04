@@ -12,8 +12,8 @@ Phone capture remains optional and requires the existing explicit consent checkb
 - Debug APK and instrumentation APK builds: **PASS**.
 - Android lint: **0 errors / 218 warnings**.
 - GitHub Actions [run 47277806833](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47277806833) passed browser prototype, PostgreSQL backend, and Android JVM/build/lint jobs for commit `fcf2988`.
-- API 37 UI qualification: **NOT PASSED**. The focused customer-directory UI attempt encountered a system-owned `Pixel Launcher isn't responding` dialog; the accessibility hierarchy contained only `Close app` and `Wait`, not the app's UI. After dismissing the dialog and rebooting, the AVD remained slow and the same launcher ANR recurred. The separate link-selection UI test was compiled but did not complete on the emulator. No emulator UI success is claimed.
-- The full Android instrumentation suite was not run.
+- API 37 UI qualification: the original attempt was blocked by a system-owned `Pixel Launcher isn't responding` dialog. After rebooting the AVD, the synthetic `Link an existing credit account` UI journey passed **1/1**. It creates a legacy Udhar account, opens the manager-gated directory, links the profile to that exact account, and reopens encrypted storage to verify the profile name and stable account ID while confirming credit balance, order count, and stock remain unchanged. An initial retry exposed a test-only case-sensitive accessibility label comparison (`ADD CUSTOMER`); the matcher now compares case-insensitively. The app's manager gate remains enabled.
+- The full Android instrumentation suite was not run. The separate create-new-customer form was not exercised in this focused run.
 
 ## Remaining work
 
