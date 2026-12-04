@@ -781,7 +781,7 @@ class SqliteCounterPersistenceTest {
         }
         instrumentation.runOnMainSync { collect(activity.findViewById(android.R.id.content)) }
         assertTrue(strings.any { it.contains("Notifications") })
-        assertTrue(strings.any { it.contains("not yet delivered as system notifications") })
+        assertTrue(strings.any { it.contains("send a private, generic reminder from Business Alerts") })
         assertEquals(1, requestButtons.size)
         instrumentation.runOnMainSync { requestButtons.single().performClick() }
 

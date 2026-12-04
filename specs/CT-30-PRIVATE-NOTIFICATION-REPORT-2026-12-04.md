@@ -10,9 +10,10 @@
 ## Verification
 
 - Focused API 37 instrumentation, `businessAlertNotificationIsPermissionGatedAndContainsNoBusinessDetails`: **1/1 passed**. The test created a synthetic low-stock alert, opened CT-30, located and tapped the actual reminder button, and checked the notification permission/disabled path or generic posted content as appropriate for the emulator's current permission state. It also verified the no-alert case posts nothing.
+- The existing CT-04 notification-permission test initially failed in the full run because it asserted the old explanatory wording. The assertion was updated to match the current disclosure; rerunning both CT-04 and CT-30 focused tests passed **2/2**.
 - `node --test prototype/*.test.cjs`: **52/52 passed**.
 - `testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug`: **BUILD SUCCESSFUL**; Kotlin/JVM **75/75**, debug and instrumentation APK assembly passed, Android lint **0 errors / 215 warnings**.
-- The focused API 37 test was rerun after the final UI instrumentation update and passed. The complete Android instrumentation suite was **not** rerun for this slice.
+- A serial full API 37 suite run executed **166 tests: 142 passed, 24 failed, 0 errors/skips**. Twenty-three failures were blocked by repeated `System UI isn't responding` dialogs across unrelated UI flows; one was the stale CT-04 text assertion described above. The full suite is **not qualified** for this run. The added CT-30 test passed in that full attempt and both changed notification tests passed focused afterward. The AVD was headless (`-no-window`); no device data was wiped.
 
 ## Limits
 

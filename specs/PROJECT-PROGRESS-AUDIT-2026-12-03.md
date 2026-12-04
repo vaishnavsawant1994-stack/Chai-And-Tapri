@@ -1,6 +1,6 @@
 # Current-source update - CT-30 private reminder notification - 4 December 2026
 
-Business Alerts can send a user-requested generic Android notification for current locally derived alerts. It reveals no business details and returns to the existing manager-gated screen. Permission denial or Android notification disablement keeps in-app alerts available. Focused API 37 UI test 1/1; Node 52/52; Kotlin/JVM 75/75; APK assembly passed; lint 0 errors / 215 warnings. The complete Android suite was not rerun. This does not qualify automated delivery, physical devices, production security, or the full six-wave plan. See [report](CT-30-PRIVATE-NOTIFICATION-REPORT-2026-12-04.md).
+Business Alerts can send a user-requested generic Android notification for current locally derived alerts. It reveals no business details and returns to the existing manager-gated screen. Permission denial or Android notification disablement keeps in-app alerts available. Focused API 37 CT-04/CT-30 tests passed 2/2; Node 52/52; Kotlin/JVM 75/75; APK assembly passed; lint 0 errors / 215 warnings. The serial full API 37 run executed 166 tests: 142 passed, 24 failed (23 System UI ANR-obstructed UI cases and one stale CT-04 assertion corrected and focused 2/2 afterward); the full suite is not qualified. This does not qualify automated delivery, physical devices, production security, or the six-wave plan. See [report](CT-30-PRIVATE-NOTIFICATION-REPORT-2026-12-04.md).
 # Chai And Tapri OS — Project Progress Audit
 
 ## Current-source update ? CT-04 notification permission ? 4 December 2026
