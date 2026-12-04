@@ -8224,30 +8224,34 @@ class SqliteCounterPersistenceTest {
 
     @Test fun restoreJournalPreservesAllCopiesWhenInterruptedArchiveAlreadyExists() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val databaseName = "cat051_restore_collision_${java.util.UUID.randomUUID()}.db"
-        val active = context.getDatabasePath(databaseName)
-        val previous = context.getDatabasePath("$databaseName.pre-restore")
-        val interrupted = context.getDatabasePath("$databaseName.restore-interrupted")
-        val pendingId = "synthetic-collision-${java.util.UUID.randomUUID()}"
-        val activeBytes = "active-candidate".toByteArray(Charsets.US_ASCII)
-        val previousBytes = "verified-previous".toByteArray(Charsets.US_ASCII)
-        val interruptedBytes = "earlier-interrupted-copy".toByteArray(Charsets.US_ASCII)
-        active.writeBytes(activeBytes)
-        previous.writeBytes(previousBytes)
-        interrupted.writeBytes(interruptedBytes)
-        RestoreRecoveryJournal.markPending(context, databaseName, pendingId)
+        listOf("", "-wal", "-shm", "-journal").forEach { collisionSuffix ->
+            val databaseName = "cat051_restore_collision_${java.util.UUID.randomUUID()}.db"
+            val active = context.getDatabasePath(databaseName)
+            val previous = context.getDatabasePath("$databaseName.pre-restore")
+            val interrupted = context.getDatabasePath("$databaseName.restore-interrupted")
+            val collision = java.io.File(interrupted.path + collisionSuffix)
+            val pendingId = "synthetic-collision-${java.util.UUID.randomUUID()}"
+            val activeBytes = "active-candidate".toByteArray(Charsets.US_ASCII)
+            val previousBytes = "verified-previous".toByteArray(Charsets.US_ASCII)
+            val interruptedBytes = "earlier-interrupted-copy".toByteArray(Charsets.US_ASCII)
+            active.writeBytes(activeBytes)
+            previous.writeBytes(previousBytes)
+            collision.writeBytes(interruptedBytes)
+            RestoreRecoveryJournal.markPending(context, databaseName, pendingId)
 
-        try {
-            val failure = runCatching { RestoreRecoveryJournal.recover(context, databaseName) }.exceptionOrNull()
-            assertNotNull("Recovery must stop rather than deleting an earlier interrupted archive", failure)
-            assertTrue(failure?.message.orEmpty().contains("earlier interrupted restore archive"))
-            assertArrayEquals(activeBytes, active.readBytes())
-            assertArrayEquals(previousBytes, previous.readBytes())
-            assertArrayEquals(interruptedBytes, interrupted.readBytes())
-            assertEquals(pendingId, RestoreRecoveryJournal.preferences(context).getString("pending_restore:$databaseName", null))
-        } finally {
-            RestoreRecoveryJournal.clearPending(context, databaseName)
-            listOf(active, previous, interrupted).forEach { it.delete() }
+            try {
+                val failure = runCatching { RestoreRecoveryJournal.recover(context, databaseName) }.exceptionOrNull()
+                assertNotNull("Recovery must stop rather than deleting an earlier interrupted archive ($collisionSuffix)", failure)
+                assertTrue(failure?.message.orEmpty().contains("earlier interrupted restore archive"))
+                assertArrayEquals(activeBytes, active.readBytes())
+                assertArrayEquals(previousBytes, previous.readBytes())
+                assertArrayEquals(interruptedBytes, collision.readBytes())
+                assertEquals(pendingId, RestoreRecoveryJournal.preferences(context).getString("pending_restore:$databaseName", null))
+            } finally {
+                RestoreRecoveryJournal.clearPending(context, databaseName)
+                listOf(active, previous, interrupted, java.io.File(interrupted.path + "-wal"),
+                    java.io.File(interrupted.path + "-shm"), java.io.File(interrupted.path + "-journal")).forEach { it.delete() }
+            }
         }
     }
 

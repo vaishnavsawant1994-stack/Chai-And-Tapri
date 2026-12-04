@@ -10,7 +10,7 @@ The owner inventory and movement tables now show the accepted product name and s
 
 ## Current source addendum - CAT-051B interrupted archive collision
 
-Startup recovery now fails closed if an earlier `.restore-interrupted` database family already exists, preserving active, previous, interrupted and journal state. Focused synthetic API 37 instrumentation passed 1/1; Kotlin/JVM passed 123/123 and APK/lint tasks passed (0 lint errors / 218 warnings). Full instrumentation, physical power-loss/storage failure, key invalidation, cross-device recovery and independent security review remain pending. Details: [CAT-051B report](CAT-051B-IMPLEMENTATION-REPORT.md).
+Startup recovery now fails closed if an earlier `.restore-interrupted` database family already exists, preserving active, previous, interrupted and journal state. Focused synthetic API 37 instrumentation passed 1/1 across the database and each SQLite sidecar collision; Kotlin/JVM passed 123/123 and APK/lint tasks passed (0 lint errors / 218 warnings). Full instrumentation, physical power-loss/storage failure, key invalidation, cross-device recovery and independent security review remain pending. Details: [CAT-051B report](CAT-051B-IMPLEMENTATION-REPORT.md).
 
 ## Additional Android workflow — CT-21 customer profiles
 
