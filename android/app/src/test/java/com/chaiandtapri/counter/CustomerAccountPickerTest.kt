@@ -5,6 +5,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CustomerAccountPickerTest {
+    @Test fun generatedCustomerProfileIdsAreOpaqueAndUnique() {
+        val first = CustomerProfileIdentity.newId()
+        val second = CustomerProfileIdentity.newId()
+
+        assertTrue(first.matches(Regex("cust-[0-9a-fA-F-]{36}")))
+        assertTrue(second.matches(Regex("cust-[0-9a-fA-F-]{36}")))
+        assertTrue(first != second)
+    }
+
+    @Test fun unlinkedCreditAccountChoicesExcludeProfiledAndBlankIds() {
+        val unlinked = CustomerAccountPicker.unlinkedCreditAccounts(
+            profiles = listOf(CustomerProfile("linked-id", "Existing")),
+            credits = listOf(
+                CustomerCredit("one", "linked-id", 1, 100, 0),
+                CustomerCredit("two", "old-z", 2, 200, 0),
+                CustomerCredit("three", "old-a", 3, 300, 0),
+                CustomerCredit("four", "old-z", 4, 100, 0),
+                CustomerCredit("blank", "", 5, 100, 0)
+            )
+        )
+
+        assertEquals(listOf("old-a", "old-z"), unlinked)
+    }
+
     @Test fun profileAndLegacyCreditAccountsAreMergedWithoutImplicitAccounts() {
         val options = CustomerAccountPicker.options(
             profiles = listOf(CustomerProfile("cust-1", "Asha")),

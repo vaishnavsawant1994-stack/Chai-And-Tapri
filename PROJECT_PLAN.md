@@ -1465,3 +1465,6 @@ CT-27 now lists each enabled recipient with a stable local account ID, so staff 
 ## 4 December 2026 - OW-05 product loading status text correction
 
 Corrected a mojibaked ellipsis in the Owner Product performance loading status and added a regression assertion. Local backend suite: **44 passed, 0 failed, 10 PostgreSQL-dependent skipped**. No browser visual review was performed; OW-05 and Wave 4 remain partial. See [OW-05 report](specs/OW-05-OWNER-UTF8-STATUS-REPORT-2026-12-04.md) and [current-source audit](specs/PROJECT-PROGRESS-AUDIT-2026-12-04.md).
+## 4 December 2026 - CT-21 customer ID and legacy credit linking
+
+Customer profile creation now generates an opaque local ID; a separate selection path links profiles to existing anonymous credit accounts without changing their balances. Kotlin/JVM **123/123**, APK builds PASS, lint **0 errors / 218 warnings**. The focused API 37 UI test was blocked by a Pixel Launcher ANR dialog; new-account and link-selection UI journeys remain unqualified. See [CT-21 report](specs/CT-21-CUSTOMER-PROFILE-ACCOUNT-FLOW-REPORT-2026-12-04.md) and [current-source audit](specs/PROJECT-PROGRESS-AUDIT-2026-12-04.md).

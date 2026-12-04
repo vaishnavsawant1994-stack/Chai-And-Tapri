@@ -5709,11 +5709,13 @@ class SqliteCounterPersistenceTest {
         val activity = instrumentation.startActivitySync(Intent(context, CustomerCreditActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             fun awaitNode(textPrefix: String? = null, hint: String? = null, className: String? = null): AccessibilityNodeInfo {
+                val lastVisibleText = linkedSetOf<String>()
                 repeat(100) {
                     var selected: AccessibilityNodeInfo? = null
                     val root = instrumentation.uiAutomation.rootInActiveWindow
                     fun walk(node: AccessibilityNodeInfo) {
                         val text = node.text?.toString().orEmpty()
+                        if (text.isNotBlank()) lastVisibleText += text.take(100)
                         val matches = when {
                             textPrefix != null -> text.startsWith(textPrefix, ignoreCase = true)
                             hint != null -> node.hintText?.toString() == hint
@@ -5727,7 +5729,7 @@ class SqliteCounterPersistenceTest {
                     root?.let(::scrollActiveWindowForward)
                     Thread.sleep(100)
                 }
-                throw AssertionError("Customer profile UI element was not found: text=$textPrefix hint=$hint class=$className")
+                throw AssertionError("Customer profile UI element was not found: text=$textPrefix hint=$hint class=$className; visible=${lastVisibleText.take(30).joinToString(" | ")}")
             }
             fun clickText(text: String) { assertTrue(awaitNode(textPrefix = text).performAction(AccessibilityNodeInfo.ACTION_CLICK)) }
             fun setConsent(checked: Boolean) {
@@ -5751,8 +5753,8 @@ class SqliteCounterPersistenceTest {
                 assertTrue("Accessibility text entry did not settle for $hint: $visible", visible == value || (value.isEmpty() && visible == hint))
             }
 
-            clickText("Add customer profile")
-            enter("Customer account ID", "ui-customer-1")
+            clickText("Add customer")
+            clickText("Create new customer")
             enter("Customer name", "Meera Joshi")
             enter("Phone number (optional)", "+919811223344")
             setConsent(true)
@@ -5772,6 +5774,7 @@ class SqliteCounterPersistenceTest {
             val profile = saved.customerProfiles().singleOrNull()
             assertNotNull("Confirmed profile save must be durable; visible text: $saveFeedback", profile)
             profile!!
+            assertTrue("New customer should receive an application-generated account ID", profile.customerId.startsWith("cust-") && profile.customerId.length > 20)
             assertEquals("Meera Joshi", profile.displayName)
             assertEquals("+919811223344", profile.phone)
             assertTrue(profile.contactConsent)
@@ -5805,6 +5808,75 @@ class SqliteCounterPersistenceTest {
                 activity.finish()
             }
             Thread.sleep(300)
+            context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        }
+    }
+
+    @Test fun customerDirectoryLinksProfileToSelectedExistingCreditAccount() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        val setup = CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true)
+        assertTrue(setup.saveProduct(TapriProduct("ct21_link_tea", "Link Tea", "Chai", 1000, true, true, true)).startsWith("Product saved"))
+        assertTrue(setup.confirmOpeningStock("ct21_link_tea", 4, "synthetic linked account", "ct21-link-stock").contains("4 units"))
+        assertTrue(setup.quickSale(listOf("ct21_link_tea" to 1), "udhar", "legacy-credit-account", "ct21-link-credit").startsWith("Quick sale"))
+        setup.close()
+
+        val activity = instrumentation.startActivitySync(Intent(context, CustomerCreditActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            fun awaitNode(text: String): AccessibilityNodeInfo {
+                repeat(100) {
+                    val root = instrumentation.uiAutomation.rootInActiveWindow
+                    fun walk(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                        if (node.text?.toString() == text) return AccessibilityNodeInfo.obtain(node)
+                        for (index in 0 until node.childCount) node.getChild(index)?.let { child ->
+                            val found = walk(child)
+                            child.recycle()
+                            if (found != null) return found
+                        }
+                        return null
+                    }
+                    root?.let { rootNode ->
+                        val found = walk(rootNode)
+                        rootNode.recycle()
+                        if (found != null) return found
+                    }
+                    Thread.sleep(100)
+                }
+                throw AssertionError("Customer link option not found: $text")
+            }
+            fun click(text: String) {
+                val node = awaitNode(text)
+                try { assertTrue("Could not click $text", node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) }
+                finally { node.recycle() }
+            }
+            fun enter(hint: String, value: String) {
+                val node = awaitNode(hint)
+                try {
+                    assertTrue(node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, android.os.Bundle().apply {
+                        putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                    }))
+                } finally { node.recycle() }
+            }
+
+            click("Add customer")
+            click("Link an existing credit account")
+            click("legacy-credit-account")
+            enter("Customer name", "Existing Udhar Customer")
+            click("Save profile")
+            instrumentation.waitForIdleSync()
+
+            val reopened = CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true)
+            try {
+                val profile = reopened.customerProfiles().single()
+                assertEquals("legacy-credit-account", profile.customerId)
+                assertEquals("Existing Udhar Customer", profile.displayName)
+                assertEquals("Linking a profile must not change the existing credit balance", 1000, reopened.creditBalance("legacy-credit-account"))
+                assertEquals(1, reopened.allOrders().size)
+                assertEquals(3, reopened.stockLevels()["ct21_link_tea"])
+            } finally { reopened.close() }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
             context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
         }
     }

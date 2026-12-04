@@ -10,6 +10,12 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
 import java.util.Locale
+import java.util.UUID
+
+/** Creates opaque local profile IDs so shopkeepers never need to invent technical account keys. */
+internal object CustomerProfileIdentity {
+    fun newId(): String = "cust-${UUID.randomUUID()}"
+}
 
 data class CustomerAccountOption(
     val customerId: String,
@@ -25,6 +31,13 @@ data class CustomerAccountOption(
 
 /** Shared picker for existing local profiles and legacy credit accounts; never creates accounts implicitly. */
 object CustomerAccountPicker {
+    fun unlinkedCreditAccounts(profiles: List<CustomerProfile>, credits: List<CustomerCredit>): List<String> {
+        val profileIds = profiles.mapTo(mutableSetOf()) { it.customerId }
+        return credits.asSequence().map { it.customerId }
+            .filter { it.isNotBlank() && it !in profileIds }
+            .distinct().sorted().toList()
+    }
+
     fun options(profiles: List<CustomerProfile>, credits: List<CustomerCredit>): List<CustomerAccountOption> {
         val profileById = profiles.filter { it.customerId.isNotBlank() }.groupBy { it.customerId }.mapValues { it.value.first() }
         val ids = (profileById.keys + credits.map { it.customerId }).filter(String::isNotBlank).distinct()

@@ -49,7 +49,7 @@ class CustomerCreditActivity : Activity() {
                 setSingleLine(true)
             }
             content.addView(search, matchWidth())
-            content.addView(button("Add customer profile") { addCustomerProfile(current) })
+            content.addView(button("Add customer") { chooseCustomerProfileAction(current) })
             val accountIds = (accounts.keys + profiles.keys).distinct().sorted()
             if (accountIds.isEmpty()) content.addView(label("No customer profiles or credit accounts have been recorded.", 17f))
             val accountCards = mutableListOf<Pair<String, LinearLayout>>()
@@ -108,19 +108,55 @@ class CustomerCreditActivity : Activity() {
         }
     }
 
-    private fun addCustomerProfile(current: CounterModel) {
+    private fun chooseCustomerProfileAction(current: CounterModel) {
+        AlertDialog.Builder(this)
+            .setTitle("Add customer")
+            .setItems(arrayOf("Create new customer", "Link an existing credit account")) { _, which ->
+                if (which == 0) addCustomerProfile(current, null)
+                else linkExistingCreditAccount(current)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun linkExistingCreditAccount(current: CounterModel) {
+        val unprofiled = CustomerAccountPicker.unlinkedCreditAccounts(current.customerProfiles(), current.customerCredits())
+        if (unprofiled.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("No unlinked credit accounts")
+                .setMessage("Create a new customer profile, or record a credit sale first. Existing customer balances will not be changed.")
+                .setPositiveButton("Create new customer") { _, _ -> addCustomerProfile(current, null) }
+                .setNegativeButton("Cancel", null)
+                .show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Choose existing credit account")
+            .setItems(unprofiled.toTypedArray()) { _, index ->
+                unprofiled.getOrNull(index)?.let { addCustomerProfile(current, it) }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun addCustomerProfile(current: CounterModel, linkedCustomerId: String?) {
         val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 8, 24, 0) }
-        val accountId = EditText(this).apply { hint = "Customer account ID"; setSingleLine(true) }
         val displayName = EditText(this).apply { hint = "Customer name"; setSingleLine(true) }
         val phone = EditText(this).apply { hint = "Phone number (optional)"; inputType = InputType.TYPE_CLASS_PHONE; setSingleLine(true) }
         val consent = CheckBox(this).apply { text = "Customer agreed to store this number for account-related contact. No marketing messages." }
-        form.addView(label("Profiles are stored in encrypted local storage. Only add a phone number with the customer's agreement.", 13f))
-        form.addView(accountId); form.addView(displayName); form.addView(phone); form.addView(consent)
-        AlertDialog.Builder(this).setTitle("Add customer profile").setView(form)
+        val accountNotice = if (linkedCustomerId == null) {
+            "A local customer account ID will be created automatically. Profiles are stored in encrypted storage. Only save a phone number with the customer's agreement."
+        } else {
+            "This profile will be linked to existing credit account $linkedCustomerId. Credit and payment history will remain unchanged. Only save a phone number with the customer's agreement."
+        }
+        form.addView(label(accountNotice, 13f))
+        form.addView(displayName); form.addView(phone); form.addView(consent)
+        AlertDialog.Builder(this).setTitle(if (linkedCustomerId == null) "Create new customer" else "Link customer profile").setView(form)
             .setNegativeButton("Cancel", null).setPositiveButton("Save profile") { _, _ ->
                 val rawPhone = phone.text.toString().trim().replace(" ", "").replace("-", "").replace("(", "").replace(")", "")
+                val customerId = linkedCustomerId ?: CustomerProfileIdentity.newId()
                 val result = current.saveCustomerProfile(CustomerProfile(
-                    accountId.text.toString().trim(), displayName.text.toString().trim(), rawPhone.takeIf(String::isNotEmpty), consent.isChecked
+                    customerId, displayName.text.toString().trim(), rawPhone.takeIf(String::isNotEmpty), consent.isChecked
                 ))
                 render(result)
             }.show()
