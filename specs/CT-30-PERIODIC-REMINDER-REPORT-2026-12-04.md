@@ -1,5 +1,11 @@
 # CT-30 opt-in periodic private reminders — 4 December 2026
 
+## Successful periodic worker path — emulator follow-up
+
+The previously unqualified successful alert-read-and-post path is now covered by a focused API 37 instrumentation test. The test obtains Android 13+ notification permission in the synthetic test environment, creates a synthetic shop and confirmed low-stock product, opts in through the real reminder settings, directly executes `BusinessAlertReminderWorker`, and verifies that a generic private notification is posted without product names or amounts. The entire `SyncBackgroundWorkTest` class then passed **8/8**, including opt-out, permission-gated scheduling, unique work, and maintenance behavior. `testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug` passed; Kotlin/JVM **118/118** and lint **0 errors / 215 warnings**.
+
+This qualifies the worker's local successful path on the API 37 emulator only. WorkManager's actual 12-hour scheduling and delivery timing, notification visibility on physical/OEM devices, battery impact and field behavior remain unqualified. The focused test does not verify external UPI/payment data, because the worker uses only the local encrypted store.
+
 ## Implemented
 
 - Business Alerts exposes explicit enable/disable controls for local periodic reminders. Notification access must already be granted and enabled; otherwise the operator is directed to CT-04/settings. No permission prompt is forced.
