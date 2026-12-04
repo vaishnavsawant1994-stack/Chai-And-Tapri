@@ -2,7 +2,7 @@
 
 ## CT-30 opt-in local periodic reminders — 4 December 2026
 
-Business Alerts supports a user-controlled periodic local reminder (12-hour interval, 1-hour flex; Android may defer it). The worker checks encrypted local alert sources while holding a business-operation lease; it does not write business records or upload data and only posts a generic private notification. Notification permission and app-level notification settings must allow delivery; opt-out cancels the unique job and reminder. API 37: worker/scheduler **7/7**, full connected suite **168/168**, Kotlin/JVM **75/75**, APK builds pass, lint **0 errors / 215 warnings**. This does not guarantee exact delivery or qualify OEM/device behavior, battery use, production security, or full CT-30. See [report](../specs/CT-30-PERIODIC-REMINDER-REPORT-2026-12-04.md).
+Business Alerts supports a user-controlled periodic local reminder (12-hour interval, 1-hour flex; Android may defer it). The worker is designed to check encrypted local alert sources under a business-operation lease; it does not write business records or upload data and only posts a generic private notification. Notification permission and app-level notification settings must allow delivery; opt-out cancels the unique job and reminder. API 37: scheduler/worker guard **7/7**, full connected suite **168/168**, Kotlin/JVM **75/75**, APK builds pass, lint **0 errors / 215 warnings**. The periodic worker's successful alert-read/post path has not been directly runtime-exercised. This does not guarantee exact delivery or qualify OEM/device behavior, battery use, production security, or full CT-30. See [report](../specs/CT-30-PERIODIC-REMINDER-REPORT-2026-12-04.md).
 
 ## CT-04 optional notification permission ? 4 December 2026
 

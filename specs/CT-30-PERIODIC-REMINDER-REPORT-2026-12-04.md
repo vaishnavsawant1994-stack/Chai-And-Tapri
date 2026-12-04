@@ -20,4 +20,4 @@
 
 ## Limits
 
-The feature is opt-in and best-effort. WorkManager does not promise delivery at an exact time or at every interval, and Android/user settings can suppress delivery. Physical-device/OEM behavior, battery impact, and noisy-shop use are untested. Alert-source completeness is limited to current CT-30 local rules. This does not qualify CAT-051 production security, cloud sync, Bluetooth, field use, or the full six-wave product.
+The feature is opt-in and best-effort. WorkManager does not promise delivery at an exact time or at every interval, and Android/user settings can suppress delivery. The periodic worker's successful database-read-and-post path has not been directly runtime-exercised; automated coverage currently qualifies the default-disabled worker guard, permission-gated scheduling, unique work, and opt-out/cancellation. The manual CT-30 notification path is tested separately. Physical-device/OEM behavior, battery impact, and noisy-shop use are untested. Alert-source completeness is limited to current CT-30 local rules. This does not qualify CAT-051 production security, cloud sync, Bluetooth, field use, or the full six-wave product.
