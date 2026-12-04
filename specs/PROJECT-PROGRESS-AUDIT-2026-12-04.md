@@ -1,0 +1,37 @@
+# Chai And Tapri OS - current-source progress audit
+
+**Date:** 4 December 2026  
+**Repository:** `vaishnavsawant1994-stack/Chai-And-Tapri`  
+**Scope:** Current source through the CT-27 verified handover-recipient UI change.
+
+This addendum updates the six-wave execution plan; it does not replace the full screen/module inventory or imply that a wave is complete.
+
+## Current implementation slice
+
+CT-27 shift handover now has an explicit verified-account chooser. Same-name staff are distinguishable by stable local account ID. The focused API 37 journey passed **1/1**, selecting the second same-name account and asserting the persisted ID. Manual recipient text remains unverified and the transaction revalidates an account selected from the current local account list.
+
+Verification on this source:
+
+- Kotlin/JVM: **121/121 passed**.
+- Debug APK, instrumentation APK, and lint task group: **PASS**; lint **0 errors / 215 warnings**.
+- Focused CT-27 UI journey: **1/1 passed**.
+- A 169-test API 37 run had **168 passed / 1 failed** due to an unrelated Payment History activity-launch timeout; that case passed **1/1** on focused retry.
+- A later 169-test run had **149 passed / 20 failed** amid Pixel Launcher ANRs and unavailable accessibility controls. It is not a passing broad regression. A post-reboot standalone instrumentation retry did not start because the instrumentation process crashed before test discovery.
+- Node/backend tests were not rerun for this Android-only slice.
+
+Detailed source and evidence scope: [CT-27 report](CT-27-HANDOVER-RECIPIENT-DISAMBIGUATION-REPORT-2026-12-04.md). The focused UI scenario is qualified on the API 37 emulator; the broad current-source suite remains unstable.
+
+## Six-wave status
+
+| Wave | Current assessment | Evidence boundary / remaining work |
+| --- | --- | --- |
+| 1 - CAT-051B recovery and security | Partial | Encrypted SAF backup/restore and selected synthetic recovery paths exist. Physical key loss, hard interruption/storage failure, cross-device/person recovery and independent security review remain open. |
+| 2 - Android shopkeeper CT-01-32 | Partial | Connected Android workflows exist across sales, orders, products, stock, purchasing, customer credit, shifts, close, reports and settings. This CT-27 slice qualifies one focused path; complete screen/module workflows and a stable broad regression remain outstanding. |
+| 3 - CAT-052 backend and sync | Partial | Authenticated backend and local outbox/sync slices exist. Production service operation, broad multi-device accounting/conflict recovery and deployment qualification remain open. |
+| 4 - Owner web OW-01-20 | Partial | Selected connected dashboard/report/configuration screens exist. Complete dashboard coverage and authorized browser visual qualification remain open. |
+| 5 - Selling modes and automation | Partial | Quick Sale, scan-to-catalogue flow and reviewed single-utterance voice paths exist. Streaming/continuous Bluetooth hardware, real shop noise, and field qualification remain open. |
+| 6 - Integration and release qualification | Partial | CI action maintenance is documented in [the Wave 6 report](WAVE-6-CI-ACTION-UPGRADE-REPORT-2026-12-04.md). The current full emulator regression is unstable; security, performance, browser visual, field, signing/deployment and release gates remain open. |
+
+## Next executable work
+
+Continue Wave 2 with a connected shopkeeper workflow and current-source regression evidence. First stabilize the API 37 instrumentation environment/test harness enough to run broad qualification without conflating launcher ANRs with product failures; then prioritize the next unfinished CT workflow from the tracker. Do not claim full Wave 2, Phase 0, physical Bluetooth, field, independent security, or production qualification from this focused CT-27 result.

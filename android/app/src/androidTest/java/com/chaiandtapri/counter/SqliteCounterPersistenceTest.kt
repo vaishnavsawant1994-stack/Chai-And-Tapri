@@ -4046,27 +4046,32 @@ class SqliteCounterPersistenceTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
-        LocalSessionState.establishStaff("shift-ui-owner-id", "Morning Cashier", StaffRole.CASHIER)
+        LocalSessionState.establish("Morning Cashier")
+        assertTrue(LocalStaffAuth.create(context, "shift-recipient-a", "Evening Cashier", StaffRole.CASHIER, "111111".toCharArray()))
+        assertTrue(LocalStaffAuth.create(context, "shift-recipient-b", "Evening Cashier", StaffRole.CASHIER, "222222".toCharArray()))
+        LocalSessionState.establishStaff("shift-ui-owner-id", "Morning Cashier", StaffRole.MANAGER)
         val activity = instrumentation.startActivitySync(
             Intent(context, StaffShiftsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
         try {
-            fun find(textPrefix: String? = null, hintPrefix: String? = null): AccessibilityNodeInfo? {
+            fun find(textPrefix: String? = null, hintPrefix: String? = null, contentDescriptionPrefix: String? = null): AccessibilityNodeInfo? {
                 val root = instrumentation.uiAutomation.rootInActiveWindow ?: return null
                 fun visit(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
                     val text = node.text?.toString().orEmpty()
                     val hint = node.hintText?.toString().orEmpty()
+                    val description = node.contentDescription?.toString().orEmpty()
                     if ((textPrefix != null && text.startsWith(textPrefix, ignoreCase = true)) ||
-                        (hintPrefix != null && hint.startsWith(hintPrefix, ignoreCase = true))) return node
+                        (hintPrefix != null && hint.startsWith(hintPrefix, ignoreCase = true)) ||
+                        (contentDescriptionPrefix != null && description.startsWith(contentDescriptionPrefix, ignoreCase = true))) return node
                     for (index in 0 until node.childCount) node.getChild(index)?.let { visit(it)?.let { match -> return match } }
                     return null
                 }
                 return visit(root)
             }
-            fun await(textPrefix: String? = null, hintPrefix: String? = null): AccessibilityNodeInfo {
+            fun await(textPrefix: String? = null, hintPrefix: String? = null, contentDescriptionPrefix: String? = null): AccessibilityNodeInfo {
                 val deadline = System.currentTimeMillis() + 15_000
                 while (System.currentTimeMillis() < deadline) {
-                    find(textPrefix, hintPrefix)?.let { return it }
+                    find(textPrefix, hintPrefix, contentDescriptionPrefix)?.let { return it }
                     instrumentation.uiAutomation.rootInActiveWindow?.let(::scrollActiveWindowForward)
                     Thread.sleep(100)
                 }
@@ -4117,7 +4122,6 @@ class SqliteCounterPersistenceTest {
                 }
                 assertTrue("Could not enter $hint", node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments))
             }
-
             click("Start shift for Morning Cashier")
             enter("Counted opening cash in rupees", "50.00")
             click("Start")
@@ -4128,7 +4132,8 @@ class SqliteCounterPersistenceTest {
 
             click("End shift and record handover")
             enter("Counted cash in rupees", "50.00")
-            enter("Receiving staff label", "Evening Cashier")
+            click("Choose verified receiving staff account")
+            click("Evening Cashier (ID: shift-recipient-b)")
             enter("Handover note", "Till counted at shift change")
             click("Record handover")
             await(textPrefix = "Morning Cashier · ENDED")
@@ -4138,6 +4143,7 @@ class SqliteCounterPersistenceTest {
             assertNotNull(shift.closedAt)
             assertEquals("shift-ui-owner-id", shift.staffActorId)
             assertEquals("Evening Cashier", shift.handoverToLabel)
+            assertEquals("shift-recipient-b", shift.handoverToStaffId)
             assertEquals("Till counted at shift change", shift.handoverNote)
             assertEquals(5_000, shift.closingCashPaise)
             assertTrue(finished.auditEvents.any { it.contains("staff_shift.started") && it.contains("shift-ui-owner-id") })

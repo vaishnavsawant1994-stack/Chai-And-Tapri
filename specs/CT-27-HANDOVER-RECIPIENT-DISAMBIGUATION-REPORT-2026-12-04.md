@@ -22,3 +22,17 @@ An attempted duplicate-name UI instrumentation test failed in the test harness b
 ## Remaining scope
 
 An unverified typed recipient label is still permitted, account names/IDs are local to this installation, and the broader shift, attendance, multi-drawer, cloud identity and real-world handover workflows remain partial. Physical staff identity, usability and cash-control qualification remain open.
+
+## Current-source native UI follow-up - explicit duplicate-name account selection
+
+The shift-close dialog now uses a dedicated account-selection dialog rather than an autocomplete popup. Each option displays the staff display name plus stable local account ID. Choosing a row records that exact account object; the existing manual text entry remains an unverified label. The persistence/model operation rechecks that the selected local account is still enabled and that its canonical name matches before closing the shift. Stable `contentDescription` values were added to amount, recipient and note inputs to improve accessibility/test targeting.
+
+### Verification
+
+- API 37 focused native UI journey with two enabled staff accounts both named “Evening Cashier”: **1/1 passed**. It selected `shift-recipient-b` by its exact displayed row and asserted that `handoverToStaffId` persisted as `shift-recipient-b`.
+- Kotlin/JVM: **121/121 passed**.
+- `testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug`: **BUILD SUCCESSFUL**; lint **0 errors / 215 warnings**.
+- First 169-test API 37 broad run: **168 passed / 1 failed**. The unrelated Payment History screen timed out launching after the emulator failed to become idle; its focused retry passed **1/1**. The handover scenario passed in that broad run.
+- A second 169-test run completed **149 passed / 20 failed** amid Pixel Launcher ANRs and unavailable accessibility controls on unrelated screens; the handover scenario was blocked by the launcher ANR overlay. This run is not a pass and supersedes no focused evidence. A post-reboot standalone retry did not start because the instrumentation process crashed before test discovery.
+
+The focused UI path is qualified on the API 37 emulator, but broad current-source regression remains unstable. Physical device, real recipient identity/cash transfer, multi-device identity, full staff/shift module and field qualification remain open.

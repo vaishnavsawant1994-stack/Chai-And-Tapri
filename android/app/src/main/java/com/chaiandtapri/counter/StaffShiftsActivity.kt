@@ -4,11 +4,8 @@ import android.app.AlertDialog
 import android.os.Bundle
 import android.text.InputType
 import android.widget.Button
-import android.widget.ArrayAdapter
-import android.widget.AutoCompleteTextView
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.AdapterView
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -81,7 +78,7 @@ class StaffShiftsActivity : ComponentActivity() {
 
     private fun startDialog() {
         val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(18, 8, 18, 8) }
-        val opening = EditText(this).apply { hint = "Counted opening cash in rupees"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setSingleLine(true) }
+        val opening = EditText(this).apply { hint = "Counted opening cash in rupees"; contentDescription = "shift.openingCash"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setSingleLine(true) }
         form.addView(label("Shift identity: ${LocalSessionState.ownerDisplayName}", 16f)); form.addView(opening)
         AlertDialog.Builder(this).setTitle("Start staff shift").setView(form).setNegativeButton("Cancel", null).setPositiveButton("Start", null).create().also { dialog ->
             dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -96,28 +93,44 @@ class StaffShiftsActivity : ComponentActivity() {
 
     private fun endDialog(sessionId: String, expected: Long) {
         val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(18, 8, 18, 8) }
-        val count = EditText(this).apply { hint = "Counted cash in rupees · expected ${money(expected)}"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setSingleLine(true) }
+        val count = EditText(this).apply { hint = "Counted cash in rupees · expected ${money(expected)}"; contentDescription = "shift.closingCash"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setSingleLine(true) }
         val staffAccounts = runCatching { SqliteCounterPersistence(this).use { it.listStaffAccounts().filter(StaffAccount::enabled) } }.getOrDefault(emptyList())
         val recipientChoices = StaffHandoverRecipientOptions.build(staffAccounts)
         var selectedRecipient: StaffAccount? = null
-        val next = AutoCompleteTextView(this).apply {
+        val next = EditText(this).apply {
             hint = if (staffAccounts.isEmpty()) "Receiving staff label (unverified)" else "Select an account to verify, or type an unverified label"
+            contentDescription = "shift.handoverRecipient"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
             setSingleLine(true)
-            setAdapter(ArrayAdapter(this@StaffShiftsActivity, android.R.layout.simple_dropdown_item_1line, recipientChoices.map { it.label }))
-            onItemClickListener = AdapterView.OnItemClickListener { _, _, position, _ ->
-                selectedRecipient = StaffHandoverRecipientOptions.resolve(recipientChoices.getOrNull(position)?.label, staffAccounts)
-            }
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { selectedRecipient = null }
                 override fun afterTextChanged(s: android.text.Editable?) = Unit
             })
-            threshold = 1
         }
         form.addView(label("A selected account is recorded by its stable local ID. A manually typed name is an unverified handover label.", 13f))
-        val note = EditText(this).apply { hint = "Handover note (optional)"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES; setSingleLine(true); filters = arrayOf(android.text.InputFilter.LengthFilter(160)) }
-        form.addView(count); form.addView(next); form.addView(note)
+        val note = EditText(this).apply { hint = "Handover note (optional)"; contentDescription = "shift.handoverNote"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES; setSingleLine(true); filters = arrayOf(android.text.InputFilter.LengthFilter(160)) }
+        form.addView(count)
+        form.addView(next)
+        if (recipientChoices.isNotEmpty()) {
+            lateinit var chooseRecipient: Button
+            chooseRecipient = button("Choose verified receiving staff account") {
+                AlertDialog.Builder(this)
+                    .setTitle("Select receiving staff account")
+                    .setItems(recipientChoices.map { it.label }.toTypedArray()) { _, position ->
+                        val selected = StaffHandoverRecipientOptions.resolve(recipientChoices.getOrNull(position)?.label, staffAccounts)
+                        if (selected != null) {
+                            next.setText(selected.displayName)
+                            selectedRecipient = selected
+                            chooseRecipient.text = "Verified recipient · ${selected.displayName} (ID: ${selected.staffId})"
+                        }
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+            form.addView(chooseRecipient)
+        }
+        form.addView(note)
         AlertDialog.Builder(this).setTitle("End shift and hand over cash").setView(form).setNegativeButton("Cancel", null).setPositiveButton("Record handover", null).create().also { dialog ->
             dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val amount = toPaise(count.text.toString())
