@@ -1,4 +1,5 @@
 import { buildOwnerReportCsv } from './report-export.mjs';
+import { collectOwnerAuditPages, OWNER_AUDIT_EXPORT_MAX_EVENTS } from './audit-export.mjs';
 import { formatQuantity } from './quantity-format.mjs';
 import { captureOwnerRequestScope, isOwnerRequestScopeCurrent, StaleOwnerResponseError } from './session-scope.mjs';
 
@@ -539,6 +540,7 @@ import { captureOwnerRequestScope, isOwnerRequestScopeCurrent, StaleOwnerRespons
   async function loadAuditHistory({ append = false } = {}) {
     if (!session || !activeShopId) return;
     $('refresh-button').disabled = true;
+    $('export-audit-all-button').disabled = true;
     const olderButton = $('audit-older-button');
     olderButton.disabled = true;
     invalidateReport('audit');
@@ -568,11 +570,58 @@ import { captureOwnerRequestScope, isOwnerRequestScopeCurrent, StaleOwnerRespons
       $('audit-evidence-list').replaceChildren(...Object.values(data.evidence).map((text) => { const item = document.createElement('li'); item.textContent = text; return item; }));
       const displayed = $('audit-rows').querySelectorAll('tr:not(.empty-row)').length;
       setStatus($('audit-status'), `${displayed} accepted events displayed through server revision ${data.serverRevision}${data.hasMore ? '; older events are available.' : '.'}`, 'success');
+      $('export-audit-all-button').disabled = false;
       captureReport('audit', 'Accepted event history', 'audit-scope', null, ['audit-evidence-list']);
     } catch (error) {
+      $('export-audit-all-button').disabled = true;
       setStatus($('audit-status'), showError(error), 'error');
       if (/unauthorized|shop_access_denied|owner_access_required/.test(showError(error))) signOutLocally();
     } finally { $('refresh-button').disabled = false; olderButton.disabled = false; }
+  }
+
+  async function exportAllAuditPages() {
+    if (!session || !activeShopId) return;
+    const button = $('export-audit-all-button');
+    const ownerSession = session;
+    const shopId = activeShopId;
+    const generation = sessionGeneration;
+    button.disabled = true;
+    setStatus($('audit-status'), 'Collecting all accepted event pages for export…');
+    try {
+      const data = await collectOwnerAuditPages(async ({ limit, beforeRevision }) => {
+        if (session !== ownerSession || activeShopId !== shopId || sessionGeneration !== generation) throw new StaleOwnerResponseError();
+        const cursor = beforeRevision === null ? '' : `&beforeRevision=${encodeURIComponent(beforeRevision)}`;
+        const page = await request(`/v1/dashboard/audit?shopId=${encodeURIComponent(shopId)}&limit=${limit}${cursor}`, {
+          headers: { authorization: `Bearer ${ownerSession.token}` }
+        });
+        if (session !== ownerSession || activeShopId !== shopId || sessionGeneration !== generation) throw new StaleOwnerResponseError();
+        return page;
+      });
+      const headers = ['Server revision', 'Accepted at UTC', 'Authenticated submitter', 'Event', 'Order changes', 'Stock changes', 'Payment entries', 'Customer, expense and procurement records'];
+      const rows = data.events.map((event) => {
+        const other = event.changeCounts.customerCredits + event.changeCounts.repayments + event.changeCounts.expenses + event.changeCounts.purchaseReceipts + event.changeCounts.supplierPayments + event.changeCounts.purchaseReturns;
+        const submitter = event.actorDisplayName ? `${event.actorDisplayName} · ${event.actorRole}` : 'Legacy/unattributed sync';
+        return [String(event.serverRevision), event.receivedAt ? new Date(event.receivedAt).toISOString() : 'Timestamp unavailable', submitter, event.eventId, String(event.changeCounts.orders), String(event.changeCounts.stockMovements + event.changeCounts.stock), String(event.changeCounts.paymentEntries), String(other)];
+      });
+      const csv = buildOwnerReportCsv({
+        title: 'Accepted event history (all pages)', shopName: data.shopName,
+        scope: `${data.evidence.scope} ${data.evidence.source} Snapshot through server revision ${data.serverRevision}.`,
+        loadedAt: new Date().toISOString(),
+        evidence: [data.evidence.exclusions, data.evidence.limitation, `Exported ${data.events.length} accepted event(s). Maximum supported export size: ${OWNER_AUDIT_EXPORT_MAX_EVENTS} events.`],
+        sections: [{ title: 'Accepted event metadata', headers, rows }]
+      });
+      const blobUrl = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = `chai-and-tapri-audit-all-${new Date().toISOString().replaceAll(':', '-')}.csv`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 0);
+      setStatus($('audit-status'), `Exported all ${data.events.length} accepted event(s) through server revision ${data.serverRevision}.`, 'success');
+    } catch (error) {
+      setStatus($('audit-status'), showError(error), 'error');
+    } finally {
+      button.disabled = !session || !activeShopId;
+    }
   }
 
   async function loadConflicts({ append = false } = {}) {
@@ -883,6 +932,7 @@ import { captureOwnerRequestScope, isOwnerRequestScopeCurrent, StaleOwnerRespons
     $('created-branch-shop-id').textContent = '';
     $('created-branch-device-id').textContent = '';
     $('export-report-button').disabled = true;
+    $('export-audit-all-button').disabled = true;
     setView('overview');
     dashboardPanel.classList.add('hidden');
     loginPanel.classList.remove('hidden');
@@ -971,6 +1021,7 @@ import { captureOwnerRequestScope, isOwnerRequestScopeCurrent, StaleOwnerRespons
   $('conflicts-tab').addEventListener('click', () => { setView('conflicts'); loadConflicts(); });
   $('conflicts-older-button').addEventListener('click', () => loadConflicts({ append: true }));
   $('audit-older-button').addEventListener('click', () => loadAuditHistory({ append: true }));
+  $('export-audit-all-button').addEventListener('click', exportAllAuditPages);
   $('shifts-tab').addEventListener('click', () => { setView('shifts'); loadShifts(); });
   $('staff-tab').addEventListener('click', () => { setView('staff'); loadStaff(); });
   $('branches-tab').addEventListener('click', () => { setView('branches'); loadBranches(); });

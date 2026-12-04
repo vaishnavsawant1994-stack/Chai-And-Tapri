@@ -613,6 +613,7 @@ test('owner overview route requires authentication and serves only owner static 
   assert.equal((await fetch(`${base}/owner/accept-owner-invitation.js`)).status, 200);
   assert.match(pageText, /id="audit-rows"/);
   assert.match(pageText, /id="export-report-button"/);
+  assert.match(pageText, /id="export-audit-all-button"/);
   assert.match(pageText, /id="insights-view"/);
   assert.match(pageText, /id="insights-list"/);
   assert.match(pageText, /type="module"/);
@@ -651,6 +652,10 @@ test('owner overview route requires authentication and serves only owner static 
   assert.match(scriptText, /device\.revoked \? 'revoked' : 'active'/);
   assert.match(scriptText, /one-time staff invitation/i);
   assert.match(scriptText, /buildOwnerReportCsv/);
+  assert.match(scriptText, /collectOwnerAuditPages/);
+  const auditExporter = await fetch(`${base}/owner/audit-export.mjs`);
+  assert.equal(auditExporter.status, 200);
+  assert.match(await auditExporter.text(), /collectOwnerAuditPages/);
   const exporter = await fetch(`${base}/owner/report-export.mjs`);
   assert.equal(exporter.status, 200);
   assert.match(exporter.headers.get('content-type'), /javascript/);

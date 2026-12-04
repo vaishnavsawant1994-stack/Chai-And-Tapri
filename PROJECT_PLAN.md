@@ -1,3 +1,7 @@
+## 4 December 2026 - OW-15 all-pages audit export
+
+The owner dashboard can now export every server-accepted audit-metadata page to one CSV. Retrieval checks descending revisions, unique event IDs, cursor advancement, consistent shop identity, active owner/session scope, and a 100,000-event maximum; invalid or changing pages fail without downloading a partial report. Local verification: backend tests 42 passed, 0 failed, 10 PostgreSQL-dependent skipped; owner JS syntax and backend static asset serving passed. Browser visual/download review remains under its existing authorization gate, and the export is metadata-only rather than a complete employee audit/accounting ledger. See [OW-15 report](specs/OW-15-OWNER-REPORT-EXPORT-REPORT-2026-12-03.md).
+
 ## 4 December 2026 - CT-30 periodic worker qualification follow-up
 
 The successful local CT-30 reminder worker path has now been exercised on API 37: a synthetic low-stock alert was read from encrypted local storage and the opted-in worker posted only a generic private notification. The full worker test class passed **8/8**, Kotlin/JVM **118/118**, and APK/unit/lint tasks passed (0 lint errors / 215 warnings). Android's actual periodic delivery timing, physical/OEM behavior, battery impact and field use remain unqualified. See [CT-30 periodic reminder report](specs/CT-30-PERIODIC-REMINDER-REPORT-2026-12-04.md).

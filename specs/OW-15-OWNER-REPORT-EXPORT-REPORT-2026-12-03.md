@@ -1,5 +1,11 @@
 # OW-15 Owner Report Export — 3 December 2026
 
+## Follow-up — all-pages accepted event history export, 4 December 2026
+
+Added a separate owner action that retrieves every cursor page from the authenticated audit endpoint and exports one CSV. The browser uses the API's stable descending server-revision cursor, requires each next cursor to match the last exported event, verifies strictly descending revisions and unique event IDs, checks shop identity on every response, and aborts if session/shop generation changes. It refuses malformed/stalled pages and limits a single export to 100,000 events; no partial CSV is downloaded after an error. The snapshot records the first page's server revision as its high-water label. All-pages export preserves the API's metadata-only scope: it excludes event payloads, customer/product identifiers and monetary amounts, and is explicitly not a complete employee audit trail.
+
+Verification: new Node tests cover multi-page retrieval, stable order and no duplicate rows, stalled cursors, duplicate IDs, ordering errors, changed shop, and the size cap. The backend suite passed **42**, failed **0**, skipped **10** PostgreSQL-dependent tests locally. Both owner web modules passed `node --check`; the backend static-route test verifies that the new helper is served. Database integration and browser visual/download qualification were not performed locally. The post-change GitHub Actions result is tracked separately.
+
 ## Implemented slice
 
 The owner web dashboard exports the currently displayed, last successfully loaded server-accepted view as UTF-8 CSV. Supported report snapshots are overview, insights, product performance, inventory, supplier balances, customer balances, sales activity, recorded money movements, profit readiness, accepted-event audit metadata and shift summaries. Each export includes the report name, shop, scope, source description, UTC load time, visible metrics, rendered table rows and the view's evidence/limitations.
@@ -21,4 +27,4 @@ The serializer test initially failed because its assertion regex treated a liter
 
 ## Qualification limits
 
-This slice does not create a complete financial ledger export, statutory/tax statement, profit report, or all-pages audit export. Exports include only the currently loaded projection and current page; the projections can omit offline/unaccepted records and retain their existing evidence limitations. Browser visual review and manual file-download testing remain pending the existing authorization gate. PostgreSQL integration and production behavior are not claimed from this local run.
+This slice does not create a complete financial ledger export, statutory/tax statement, profit report, or complete employee audit trail. All-pages audit export includes only accepted sync event metadata and can omit offline/unaccepted actions by design. Browser visual review and manual file-download testing remain pending the existing authorization gate. PostgreSQL integration and production behavior are not claimed from this local run.

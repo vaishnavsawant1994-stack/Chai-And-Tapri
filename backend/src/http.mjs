@@ -12,6 +12,7 @@ const ownerAssets = new Map([
   ['/owner/accept-owner-invitation.html', ['../../owner-web/accept-owner-invitation.html', 'text/html; charset=utf-8']],
   ['/owner/accept-owner-invitation.js', ['../../owner-web/accept-owner-invitation.js', 'text/javascript; charset=utf-8']],
   ['/owner/app.js', ['../../owner-web/app.js', 'text/javascript; charset=utf-8']],
+  ['/owner/audit-export.mjs', ['../../owner-web/audit-export.mjs', 'text/javascript; charset=utf-8']],
   ['/owner/report-export.mjs', ['../../owner-web/report-export.mjs', 'text/javascript; charset=utf-8']],
   ['/owner/quantity-format.mjs', ['../../owner-web/quantity-format.mjs', 'text/javascript; charset=utf-8']],
   ['/owner/session-scope.mjs', ['../../owner-web/session-scope.mjs', 'text/javascript; charset=utf-8']],
