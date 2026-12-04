@@ -19,8 +19,8 @@ jobs:
     name: Browser prototype tests
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
       - name: Run prototype tests
@@ -45,8 +45,8 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -75,13 +75,14 @@ jobs:
     name: Android JVM tests, APKs, and lint
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-      - uses: android-actions/setup-android@v3
+          problem-matcher: true
+      - uses: gradle/actions/setup-gradle@v6.4.1
+      - uses: android-actions/setup-android@v4.0.4
         with:
           packages: platform-tools
       - name: Install Android SDK packages
@@ -91,7 +92,7 @@ jobs:
         run: ./gradlew --no-daemon -PciCompileSdk=36 testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug
       - name: Upload Android build and test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: android-ci-reports
           if-no-files-found: ignore
