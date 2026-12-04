@@ -781,7 +781,7 @@ class SqliteCounterPersistenceTest {
         }
         instrumentation.runOnMainSync { collect(activity.findViewById(android.R.id.content)) }
         assertTrue(strings.any { it.contains("Notifications") })
-        assertTrue(strings.any { it.contains("send a private, generic reminder from Business Alerts") })
+        assertTrue(strings.any { it.contains("must enable periodic reminders there yourself") })
         assertEquals(1, requestButtons.size)
         instrumentation.runOnMainSync { requestButtons.single().performClick() }
 
@@ -3008,17 +3008,20 @@ class SqliteCounterPersistenceTest {
         val activity = instrumentation.startActivitySync(Intent(context, BusinessAlertsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {
             var action: Button? = null
+            var periodicOptIn: Button? = null
             repeat(50) {
                 instrumentation.runOnMainSync {
                     fun visit(view: View) {
                         if (view is Button && view.text.toString() == "Send private reminder notification") action = view
+                        if (view is Button && view.text.toString() in setOf("Enable periodic private reminders", "Disable periodic private reminders")) periodicOptIn = view
                         if (view is ViewGroup) for (index in 0 until view.childCount) visit(view.getChildAt(index))
                     }
                     visit(activity.findViewById(android.R.id.content))
                 }
-                if (action == null) Thread.sleep(100)
+                if (action == null || periodicOptIn == null) Thread.sleep(100)
             }
             assertNotNull("A current low-stock alert should offer an explicit notification action", action)
+            assertNotNull("Business Alerts should expose an explicit periodic reminder opt-in", periodicOptIn)
             instrumentation.runOnMainSync { requireNotNull(action).performClick() }
             val notificationsAllowed = android.os.Build.VERSION.SDK_INT < 33 ||
                 androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED

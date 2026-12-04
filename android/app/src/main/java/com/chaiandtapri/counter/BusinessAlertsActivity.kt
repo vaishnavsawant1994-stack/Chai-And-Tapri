@@ -79,6 +79,24 @@ class BusinessAlertsActivity : Activity() {
                 content.removeAllViews()
                 content.addView(label("Business Alerts · CT-30", 24f))
                 content.addView(label("Alerts are based on the current encrypted local records. They do not imply employee fault or verified bank settlement.", 14f))
+                content.addView(label("Optional reminders check this device's local records up to twice daily. Android may defer checks. Notifications contain no business details and are never sent to a server. Enable or disable them here at any time.", 14f))
+                if (BusinessAlertReminderSettings.isEnabled(this)) {
+                    content.addView(button("Disable periodic private reminders") {
+                        runCatching { BusinessAlertReminderSettings.disable(this) }
+                            .onSuccess { Toast.makeText(this, "Periodic reminders disabled.", Toast.LENGTH_SHORT).show(); loadAlerts() }
+                            .onFailure { Toast.makeText(this, "Reminder setting could not be changed.", Toast.LENGTH_LONG).show() }
+                    })
+                } else {
+                    content.addView(button("Enable periodic private reminders") {
+                        if (BusinessAlertReminderSettings.enable(this)) {
+                            Toast.makeText(this, "Periodic reminders enabled on this device.", Toast.LENGTH_LONG).show()
+                            loadAlerts()
+                        } else {
+                            Toast.makeText(this, "Allow notifications in Device Permissions or Android settings first. In-app alerts remain available.", Toast.LENGTH_LONG).show()
+                            startActivity(Intent(this, DevicePermissionsActivity::class.java))
+                        }
+                    })
+                }
                 loaded.onSuccess { alerts ->
                     if (alerts.isEmpty()) content.addView(label("No current local alerts were found.", 17f))
                     alerts.forEach { alert ->

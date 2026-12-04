@@ -1,5 +1,7 @@
 # CT-30 private reminder notification
 
+**Current behavior is extended by:** [CT-30 opt-in periodic reminder report](CT-30-PERIODIC-REMINDER-REPORT-2026-12-04.md). Business Alerts includes both the existing manual reminder and the new periodic opt-in.
+
 ## Implemented
 
 - Business Alerts now offers an explicit **Send private reminder notification** action only when current local alerts exist.

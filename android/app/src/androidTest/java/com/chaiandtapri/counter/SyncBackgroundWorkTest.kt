@@ -17,6 +17,34 @@ import org.junit.runner.RunWith
 class SyncBackgroundWorkTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
+    @Test fun businessAlertReminderDoesNothingUntilTheOwnerOptsIn() = runBlocking {
+        BusinessAlertReminderSettings.disable(context)
+        val result = TestListenableWorkerBuilder<BusinessAlertReminderWorker>(context).build().doWork()
+        assertTrue(result is androidx.work.ListenableWorker.Result.Success)
+        assertTrue(WorkManager.getInstance(context)
+            .getWorkInfosForUniqueWork(BusinessAlertReminderSettings.UNIQUE_WORK_NAME).get().isEmpty())
+    }
+
+    @Test fun businessAlertReminderScheduleCanBeDisabledAndIsPermissionGated() {
+        val manager = WorkManager.getInstance(context)
+        BusinessAlertReminderSettings.disable(context)
+        if (BusinessAlertNotification.deliveryAvailable(context)) {
+            assertTrue(BusinessAlertReminderSettings.enable(context))
+            val scheduled = manager.getWorkInfosForUniqueWork(BusinessAlertReminderSettings.UNIQUE_WORK_NAME).get()
+            assertEquals(1, scheduled.size)
+            assertEquals(androidx.work.WorkInfo.State.ENQUEUED, scheduled.single().state)
+            assertTrue(BusinessAlertReminderSettings.isEnabled(context))
+        } else {
+            assertFalse(BusinessAlertReminderSettings.enable(context))
+            assertTrue(manager.getWorkInfosForUniqueWork(BusinessAlertReminderSettings.UNIQUE_WORK_NAME).get().isEmpty())
+            assertFalse(BusinessAlertReminderSettings.isEnabled(context))
+        }
+        BusinessAlertReminderSettings.disable(context)
+        val afterDisable = manager.getWorkInfosForUniqueWork(BusinessAlertReminderSettings.UNIQUE_WORK_NAME).get()
+        assertTrue(afterDisable.all { it.state == androidx.work.WorkInfo.State.CANCELLED })
+        assertFalse(BusinessAlertReminderSettings.isEnabled(context))
+    }
+
     @Test fun workerIsIdleWithoutPendingBusinessEvents() = runBlocking {
         SyncSessionVault(context).clear()
         context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)

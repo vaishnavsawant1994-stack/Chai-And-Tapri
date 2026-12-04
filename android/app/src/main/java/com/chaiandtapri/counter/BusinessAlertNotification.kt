@@ -19,15 +19,23 @@ internal object BusinessAlertNotification {
 
     enum class Result { POSTED, NO_ALERTS, PERMISSION_REQUIRED, DISABLED }
 
-    fun postCurrentSummary(context: Context, currentAlertCount: Int): Result {
-        if (currentAlertCount <= 0) return Result.NO_ALERTS
+    fun deliveryAvailable(context: Context): Boolean {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
                 context, Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED
-        ) return Result.PERMISSION_REQUIRED
+        ) return false
+        return NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
 
+    fun cancel(context: Context) {
+        NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
+    }
+
+    fun postCurrentSummary(context: Context, currentAlertCount: Int): Result {
+        if (currentAlertCount <= 0) return Result.NO_ALERTS
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return Result.PERMISSION_REQUIRED
         val manager = NotificationManagerCompat.from(context)
-        if (!manager.areNotificationsEnabled()) return Result.DISABLED
+        if (!deliveryAvailable(context)) return Result.DISABLED
         createChannel(context)
         val openAlerts = PendingIntent.getActivity(
             context,
