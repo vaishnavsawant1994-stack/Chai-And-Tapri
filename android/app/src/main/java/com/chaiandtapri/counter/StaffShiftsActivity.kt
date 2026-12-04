@@ -106,7 +106,7 @@ class StaffShiftsActivity : ComponentActivity() {
             setSingleLine(true)
             setAdapter(ArrayAdapter(this@StaffShiftsActivity, android.R.layout.simple_dropdown_item_1line, recipientChoices.map { it.label }))
             onItemClickListener = AdapterView.OnItemClickListener { _, _, position, _ ->
-                selectedRecipient = staffAccounts.firstOrNull { it.staffId == recipientChoices.getOrNull(position)?.staffId }
+                selectedRecipient = StaffHandoverRecipientOptions.resolve(recipientChoices.getOrNull(position)?.label, staffAccounts)
             }
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit

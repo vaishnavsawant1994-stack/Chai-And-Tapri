@@ -24,4 +24,15 @@ class StaffHandoverRecipientOptionsTest {
             listOf(StaffAccount("disabled", "Disabled", StaffRole.CASHIER, false, 1))
         ))
     }
+
+    @Test fun selectingSecondDuplicateNameResolvesItsStableAccountId() {
+        val first = StaffAccount("cashier-a", "Evening Cashier", StaffRole.CASHIER, true, 1)
+        val second = StaffAccount("cashier-b", "Evening Cashier", StaffRole.MANAGER, true, 2)
+        val disabled = StaffAccount("cashier-c", "Evening Cashier", StaffRole.CASHIER, false, 3)
+        val options = StaffHandoverRecipientOptions.build(listOf(first, second, disabled))
+
+        assertEquals(second, StaffHandoverRecipientOptions.resolve(options[1].label, listOf(first, second, disabled)))
+        assertEquals(null, StaffHandoverRecipientOptions.resolve("Evening Cashier", listOf(first, second, disabled)))
+        assertEquals(null, StaffHandoverRecipientOptions.resolve(options[1].label, listOf(first, disabled)))
+    }
 }
