@@ -8,6 +8,7 @@ import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.AdapterView
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -97,21 +98,33 @@ class StaffShiftsActivity : ComponentActivity() {
         val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(18, 8, 18, 8) }
         val count = EditText(this).apply { hint = "Counted cash in rupees · expected ${money(expected)}"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL; setSingleLine(true) }
         val staffAccounts = runCatching { SqliteCounterPersistence(this).use { it.listStaffAccounts().filter(StaffAccount::enabled) } }.getOrDefault(emptyList())
+        val recipientChoices = StaffHandoverRecipientOptions.build(staffAccounts)
+        var selectedRecipient: StaffAccount? = null
         val next = AutoCompleteTextView(this).apply {
-            hint = if (staffAccounts.isEmpty()) "Receiving staff label (unverified)" else "Receiving staff account or label"
+            hint = if (staffAccounts.isEmpty()) "Receiving staff label (unverified)" else "Select an account to verify, or type an unverified label"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
             setSingleLine(true)
-            setAdapter(ArrayAdapter(this@StaffShiftsActivity, android.R.layout.simple_dropdown_item_1line, staffAccounts.map { it.displayName }))
+            setAdapter(ArrayAdapter(this@StaffShiftsActivity, android.R.layout.simple_dropdown_item_1line, recipientChoices.map { it.label }))
+            onItemClickListener = AdapterView.OnItemClickListener { _, _, position, _ ->
+                selectedRecipient = staffAccounts.firstOrNull { it.staffId == recipientChoices.getOrNull(position)?.staffId }
+            }
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { selectedRecipient = null }
+                override fun afterTextChanged(s: android.text.Editable?) = Unit
+            })
             threshold = 1
         }
+        form.addView(label("A selected account is recorded by its stable local ID. A manually typed name is an unverified handover label.", 13f))
         val note = EditText(this).apply { hint = "Handover note (optional)"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES; setSingleLine(true); filters = arrayOf(android.text.InputFilter.LengthFilter(160)) }
         form.addView(count); form.addView(next); form.addView(note)
         AlertDialog.Builder(this).setTitle("End shift and hand over cash").setView(form).setNegativeButton("Cancel", null).setPositiveButton("Record handover", null).create().also { dialog ->
             dialog.setOnShowListener { dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val amount = toPaise(count.text.toString())
                 if (amount == null || next.text.toString().trim().length !in 2..60) { count.error = if (amount == null) "Enter a valid cash count" else null; next.error = if (next.text.toString().trim().length !in 2..60) "Enter receiving staff label" else null; return@setOnClickListener }
-                val recipientName = next.text.toString().trim()
-                val recipientId = staffAccounts.firstOrNull { it.displayName.equals(recipientName, ignoreCase = true) }?.staffId
+                val recipient = selectedRecipient
+                val recipientName = recipient?.displayName ?: next.text.toString().trim()
+                val recipientId = recipient?.staffId
                 val result = model?.endStaffShift(amount, recipientName, note.text.toString(), handoverToStaffId = recipientId) ?: "Local storage is unavailable."
                 dialog.dismiss(); android.widget.Toast.makeText(this, result, android.widget.Toast.LENGTH_LONG).show(); render()
             } }
