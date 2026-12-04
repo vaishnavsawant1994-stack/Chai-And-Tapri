@@ -16,7 +16,7 @@ This qualifies the worker's local successful path on the API 37 emulator only. W
 
 ## Verification
 
-- API 37 `SyncBackgroundWorkTest`: **7/7 passed**. Coverage includes default-off behavior, permission-gated scheduling, unique schedule, opt-out/cancellation, and existing background-sync/maintenance cases.
+- API 37 `SyncBackgroundWorkTest`: **8/8 passed** in the follow-up. Coverage includes the actual opted-in worker's local alert read and generic notification post, default-off behavior, permission-gated scheduling, unique schedule, opt-out/cancellation, and background-sync/maintenance cases.
 - API 37 CT-04 notification-permission test: **1/1 passed** after updating its disclosure assertion.
 - Full windowed API 37 instrumentation suite on `Tapri_Recovery_Isolated`: **168/168 passed, 0 failures/errors/skips**, after a cold AVD restart without wiping data. JUnit: `test-evidence/2026-12-04/ct30-periodic-reminders/full-windowed-api37.xml` (local ignored evidence).
 - `node --test prototype/*.test.cjs`: **52/52 passed**.
@@ -26,4 +26,4 @@ This qualifies the worker's local successful path on the API 37 emulator only. W
 
 ## Limits
 
-The feature is opt-in and best-effort. WorkManager does not promise delivery at an exact time or at every interval, and Android/user settings can suppress delivery. The periodic worker's successful database-read-and-post path has not been directly runtime-exercised; automated coverage currently qualifies the default-disabled worker guard, permission-gated scheduling, unique work, and opt-out/cancellation. The manual CT-30 notification path is tested separately. Physical-device/OEM behavior, battery impact, and noisy-shop use are untested. Alert-source completeness is limited to current CT-30 local rules. This does not qualify CAT-051 production security, cloud sync, Bluetooth, field use, or the full six-wave product.
+The feature is opt-in and best-effort. WorkManager does not promise delivery at an exact time or at every interval, and Android/user settings can suppress delivery. The follow-up directly exercises the worker's local alert-read-and-post path by executing the worker on API 37; it does not wait for an actual 12-hour periodic schedule. Android's periodic scheduling policy, physical-device/OEM behavior, battery impact, and noisy-shop use are untested. Alert-source completeness is limited to current CT-30 local rules. This does not qualify CAT-051 production security, cloud sync, Bluetooth, field use, or the full six-wave product.
