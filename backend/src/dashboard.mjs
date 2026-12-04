@@ -393,23 +393,31 @@ function currentAcceptedCostCoverage(events) {
   }
   let netDeliveredSaleLines = 0;
   let costedNetDeliveredSaleLines = 0;
+  let estimatedNetDeliveredValuePaise = 0;
+  let estimatedNetItemCostPaise = 0;
   for (const order of orders.values()) {
     if (!order.salePosted || order.voided) continue;
     for (const line of order.lines) {
       const units = Math.max(0, line.deliveredQuantity - line.refundedQuantity);
       if (units === 0) continue;
       netDeliveredSaleLines = safeTotal([netDeliveredSaleLines, 1]);
+      estimatedNetDeliveredValuePaise = safeTotal([estimatedNetDeliveredValuePaise, safeMultiply(units, line.unitPricePaise)]);
       if (Number.isSafeInteger(line.estimatedUnitCostPaise) && line.estimatedUnitCostPaise >= 0) {
         costedNetDeliveredSaleLines = safeTotal([costedNetDeliveredSaleLines, 1]);
+        estimatedNetItemCostPaise = safeTotal([estimatedNetItemCostPaise, safeMultiply(units, line.estimatedUnitCostPaise)]);
       }
     }
   }
+  const complete = netDeliveredSaleLines > 0 && netDeliveredSaleLines === costedNetDeliveredSaleLines;
   return {
     basis: 'latest accepted order states across available sync history; all dates',
     netDeliveredSaleLines,
     costedNetDeliveredSaleLines,
     uncostedNetDeliveredSaleLines: safeTotal([netDeliveredSaleLines, -costedNetDeliveredSaleLines]),
-    complete: netDeliveredSaleLines > 0 && netDeliveredSaleLines === costedNetDeliveredSaleLines
+    complete,
+    estimatedNetDeliveredValuePaise: complete ? estimatedNetDeliveredValuePaise : null,
+    estimatedNetItemCostPaise: complete ? estimatedNetItemCostPaise : null,
+    estimatedItemContributionPaise: complete ? safeTotal([estimatedNetDeliveredValuePaise, -estimatedNetItemCostPaise]) : null
   };
 }
 
@@ -597,6 +605,7 @@ export function buildProfitReadiness(activity) {
     figures: {
       netDeliveredItemValueChangePaise: activity.totals.netDeliveredItemValueChangePaise,
       staffDeclaredExpensesPaise: activity.totals.staffDeclaredExpensesPaise,
+      estimatedItemContributionPaise: costCoverage.estimatedItemContributionPaise ?? null,
       grossProfitPaise: null,
       operatingProfitPaise: null
     },
@@ -610,7 +619,7 @@ export function buildProfitReadiness(activity) {
       scope: activity.evidence.scope,
       sales: activity.evidence.deliveredValue,
       expenses: activity.evidence.expenses,
-      result: 'Profit and margin are unavailable. No profit value is estimated from selling prices or incomplete cost data.'
+      result: 'Gross and operating profit remain unavailable. Estimated item contribution uses only owner-entered cost snapshots and is not purchase-layer COGS, gross profit, or a complete business profit calculation.'
     }
   };
 }

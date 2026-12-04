@@ -519,7 +519,8 @@ import { captureOwnerRequestScope, isOwnerRequestScopeCurrent, StaleOwnerRespons
         metric('Delivered item value change', money(figures.netDeliveredItemValueChangePaise), 'Accepted order-state changes after recorded returns; not profit'),
         metric('Expenses recorded', money(figures.staffDeclaredExpensesPaise), 'Accepted staff-declared expenses only'),
         metric('Estimated-cost coverage', `${coverage.costedNetDeliveredSaleLines} / ${coverage.netDeliveredSaleLines} sale lines`, 'Latest accepted sale lines with net delivery across all available history'),
-        metric('Gross profit', figures.grossProfitPaise === null ? 'Unavailable' : money(figures.grossProfitPaise), 'Cost coverage is insufficient'),
+        metric('Estimated item contribution', figures.estimatedItemContributionPaise === null ? 'Unavailable' : money(figures.estimatedItemContributionPaise), 'All accepted history; owner-entered sale-line cost snapshots; not profit'),
+        metric('Gross profit', figures.grossProfitPaise === null ? 'Unavailable' : money(figures.grossProfitPaise), 'Purchase-layer COGS and complete cost records are unavailable'),
         metric('Operating profit', figures.operatingProfitPaise === null ? 'Unavailable' : money(figures.operatingProfitPaise), 'Not calculated from incomplete records')
       );
       const appendEvidence = (id, values) => $(id).replaceChildren(...values.map((text) => {

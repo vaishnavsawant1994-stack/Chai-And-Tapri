@@ -2,6 +2,14 @@
 
 **Status:** Partial owner-dashboard vertical slice. The API and web source are implemented and database-backed tests pass; browser visual qualification and actual profit calculation remain open.
 
+## 4 December 2026 — estimated item contribution
+
+OW-03 now displays an all-history **estimated item contribution** when every currently net-delivered sale line in the latest accepted order states has a valid owner-entered estimated unit-cost snapshot. It is computed from net-delivered units × immutable sale price, less net-delivered units × that line's estimated unit cost. Voided orders and refunded units are excluded. If any relevant line is uncosted, or there are no net deliveries, the value is unavailable rather than a partial estimate. This all-history figure is deliberately separate from the selected 7/30/90-day activity range.
+
+This estimate is not purchase-layer cost of goods sold, inventory valuation, gross profit, or operating profit. Gross and operating profit remain `null`; the UI labels the estimate accordingly and continues to show formal profit as unavailable. No browser visual review or database-backed PostgreSQL integration run was performed for this increment.
+
+Verification for this increment: `npm test` in `backend/` passed **43**, skipped **10** PostgreSQL-dependent tests, and failed **0**. The new unit cases cover complete and incomplete cost coverage, net returns, voided orders, and null formal profit. PostgreSQL integration remains subject to CI qualification.
+
 ## Delivered
 
 - Added owner-only `GET /v1/dashboard/profit-readiness?shopId=<id>&days=7|30|90`.

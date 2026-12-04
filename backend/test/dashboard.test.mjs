@@ -445,10 +445,11 @@ test('profit readiness exposes accepted activity and keeps profit unavailable wi
   assert.equal(result.figures.grossProfitPaise, null);
   assert.equal(result.figures.operatingProfitPaise, null);
   assert.equal(result.missingInputs.length, 4);
-  assert.match(result.evidence.result, /No profit value is estimated/);
+  assert.equal(result.figures.estimatedItemContributionPaise, null);
+  assert.match(result.evidence.result, /Gross and operating profit remain unavailable/);
 });
 
-test('profit readiness reports latest accepted estimated-cost coverage without calculating profit', () => {
+test('profit readiness with incomplete costs omits estimated item contribution', () => {
   const accepted = row(1, { ...empty, orders: [
     { orderNumber: 1, salePosted: true, voided: false, lines: [
       { productId: 'chai', quantity: 2, deliveredQuantity: 2, refundedQuantity: 0, unitPricePaise: 1000, estimatedUnitCostPaise: 425 },
@@ -462,12 +463,37 @@ test('profit readiness reports latest accepted estimated-cost coverage without c
     netDeliveredSaleLines: 2,
     costedNetDeliveredSaleLines: 1,
     uncostedNetDeliveredSaleLines: 1,
-    complete: false
+    complete: false,
+    estimatedNetDeliveredValuePaise: null,
+    estimatedNetItemCostPaise: null,
+    estimatedItemContributionPaise: null
   });
   assert.equal(result.status, 'not_calculable');
   assert.equal(result.figures.grossProfitPaise, null);
   assert.equal(result.figures.operatingProfitPaise, null);
+  assert.equal(result.figures.estimatedItemContributionPaise, null);
   assert.match(result.missingInputs[0], /missing for some or all/);
+});
+
+test('profit readiness shows estimated item contribution only for fully costed net deliveries', () => {
+  const accepted = row(1, { ...empty, orders: [
+    { orderNumber: 1, salePosted: true, voided: false, lines: [
+      { productId: 'chai', quantity: 3, deliveredQuantity: 3, refundedQuantity: 1, unitPricePaise: 1000, estimatedUnitCostPaise: 425 },
+      { productId: 'samosa', quantity: 1, deliveredQuantity: 1, refundedQuantity: 0, unitPricePaise: 2000, estimatedUnitCostPaise: 900 }
+    ] },
+    { orderNumber: 2, salePosted: true, voided: true, lines: [
+      { productId: 'voided', quantity: 1, deliveredQuantity: 1, refundedQuantity: 0, unitPricePaise: 9999, estimatedUnitCostPaise: 1 }
+    ] }
+  ] });
+  const activity = buildDailySalesActivity({ shopId: 's', shopName: 'S', serverRevision: 1, events: [accepted], days: 7, endDate: '2026-11-07' });
+  const result = buildProfitReadiness(activity);
+  assert.equal(result.costCoverage.complete, true);
+  assert.equal(result.costCoverage.estimatedNetDeliveredValuePaise, 4000);
+  assert.equal(result.costCoverage.estimatedNetItemCostPaise, 1750);
+  assert.equal(result.figures.estimatedItemContributionPaise, 2250);
+  assert.equal(result.figures.grossProfitPaise, null);
+  assert.equal(result.figures.operatingProfitPaise, null);
+  assert.match(result.evidence.result, /not purchase-layer COGS/);
 });
 
 test('sync service refuses dashboard access to non-owner roles before reading the database', async () => {
@@ -630,6 +656,8 @@ test('owner overview route requires authentication and serves only owner static 
   assert.match(scriptText, /\/v1\/dashboard\/activity/);
   assert.match(scriptText, /\/v1\/dashboard\/cashflow/);
   assert.match(scriptText, /\/v1\/dashboard\/profit-readiness/);
+  assert.match(scriptText, /Estimated item contribution/);
+  assert.match(scriptText, /owner-entered sale-line cost snapshots; not profit/);
   assert.match(scriptText, /\/v1\/dashboard\/audit/);
   assert.match(scriptText, /\/v1\/dashboard\/conflicts/);
   assert.match(scriptText, /beforeRevision/);
