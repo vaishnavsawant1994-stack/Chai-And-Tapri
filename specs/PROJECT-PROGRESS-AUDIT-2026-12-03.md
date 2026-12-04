@@ -1,5 +1,10 @@
 # Chai And Tapri OS — Project Progress Audit
 
+## Current-source update ? CT-04 notification permission ? 4 December 2026
+
+Added an explicit Android 13+ notification permission request and status/fallback explanation. System delivery of business events is not implemented; in-app alerts remain available. Visible API 37 focused tests passed 2/2 after the final copy/button update. Kotlin/JVM 118/118, debug/test APK assembly and lint passed (0 errors / 214 warnings); prototype Node 52/52 passed. A 165-test full Android attempt on a headless AVD had 44 UI failures showing `System UI isn't responding`; it is not a full-suite qualification. See [CT-04 report](CT-04-NOTIFICATION-PERMISSION-REPORT-2026-12-04.md).
+
+
 ## Current-source update ? API 37 instrumentation ? 4 December 2026
 
 The final serial-pinned API 37 run passed **164/164, 0 failures/errors/skips** after fixing accessibility-node recycling in the Quick Sale Udhar and supplier-directory instrumentation helpers. Kotlin/JVM **118/118**, APK assembly, and lint (**0 errors / 213 warnings**) also passed. The preceding 157/164 and 163/164 runs were failed attempts and are superseded by this current-source full pass; one intermediate run stalled during emulator launcher/startup instability. See [the regression report](ANDROID-REGRESSION-2026-12-04-ACCESSIBILITY-CLEANUP.md) and ignored JUnit evidence `../test-evidence/2026-12-04/ct30-sync-health/full-suite-after-accessibility-cleanup.xml`. No shop data was used or wiped. This does not qualify Bluetooth hardware, noisy-shop operation, production security, cross-device recovery, or release deployment.

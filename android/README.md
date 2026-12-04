@@ -1,5 +1,10 @@
 # CAT-049 Android Prototype
 
+## CT-04 optional notification permission ? 4 December 2026
+
+Device Permissions declares `POST_NOTIFICATIONS` and requests it only after an explicit tap on Android 13+. The screen discloses that this prototype does not deliver shop events as system notifications, so current alerts remain in-app and denying access does not block selling. Focused visible API 37 tests passed 2/2; Kotlin/JVM 118/118, APK/test APK assembly passed, lint 0 errors / 214 warnings, and Node prototype 52/52 passed. Full Android regression remains unqualified because 44 of 165 headless-AVD UI tests failed with `System UI isn't responding`. See [CT-04 report](../specs/CT-04-NOTIFICATION-PERMISSION-REPORT-2026-12-04.md).
+
+
 ## Current-source API 37 regression after accessibility cleanup ? 4 December 2026
 
 The complete serial-pinned API 37 instrumentation suite passed **164/164, 0 failures/errors/skips** in 11m51s. Accessibility-node handling in two UI tests now recycles snapshots while searching. The previously failing Quick Sale Udhar test and the supplier-directory test passed in the full run after focused reruns. Kotlin/JVM **118/118**, APK builds, lint **0 errors / 213 warnings**. See [`accessibility cleanup regression report`](../specs/ANDROID-REGRESSION-2026-12-04-ACCESSIBILITY-CLEANUP.md). This is emulator qualification for the included suite only; hardware Bluetooth, real-shop trials, and production/security gates remain open.

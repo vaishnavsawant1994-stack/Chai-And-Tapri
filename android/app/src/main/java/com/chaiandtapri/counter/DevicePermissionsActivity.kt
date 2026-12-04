@@ -28,6 +28,9 @@ class DevicePermissionsActivity : ComponentActivity() {
     private val cameraPermissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         render("Camera permission result received; current Android state is shown above.")
     }
+    private val notificationPermissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        render("Notification permission result received; in-app alerts remain available.")
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,12 +53,17 @@ class DevicePermissionsActivity : ComponentActivity() {
         content.addView(label("If an optional permission was denied, typed counter workflows remain available. If Android no longer shows its permission prompt, use Open Android app settings to review access.", 14f))
         content.addView(label("Camera · ${permissionState(Manifest.permission.CAMERA)}", 17f))
         content.addView(label("Used only when you choose Scan product with camera in Quick Sale. The camera scanner reads product codes locally; it does not read payment QR codes or save images. Typed and paired-scanner fallback remain available.", 14f))
+        content.addView(label("Notifications · ${notificationPermissionState()}", 17f))
+        content.addView(label("This optional permission prepares Android notification access; shop events are not yet delivered as system notifications in this prototype. Current alerts remain inside the app, and denying access never blocks sales or payments.", 14f))
         content.addView(label("Files · No broad storage permission requested", 17f))
         content.addView(label("Encrypted backup and restore use Android's document picker.", 14f))
         status = label(message ?: "Permission status refreshed from Android.", 14f)
         content.addView(status)
         content.addView(button("Request optional voice permissions") { requestVoicePermissions() })
         content.addView(button("Request camera permission for product scanning") { requestCameraPermission() })
+        if (Build.VERSION.SDK_INT >= 33) {
+            content.addView(button("Grant Android notification permission") { requestNotificationPermission() })
+        }
         content.addView(button("Open Android app settings") {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         })
@@ -83,6 +91,25 @@ class DevicePermissionsActivity : ComponentActivity() {
             permissionHistory.edit().putBoolean("requested:${Manifest.permission.CAMERA}", true).apply()
             cameraPermissionRequest.launch(Manifest.permission.CAMERA)
         }
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < 33) {
+            render("Notifications are controlled by Android settings on this version.")
+        } else if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            render("Notification permission is already granted; in-app alerts remain available.")
+        } else {
+            permissionHistory.edit().putBoolean("requested:${Manifest.permission.POST_NOTIFICATIONS}", true).apply()
+            notificationPermissionRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun notificationPermissionState(): String = when {
+        Build.VERSION.SDK_INT < 33 -> "Not required by Android; check app notification settings"
+        ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED -> "Granted"
+        !permissionHistory.getBoolean("requested:${Manifest.permission.POST_NOTIFICATIONS}", false) -> "Not granted · optional; in-app alerts available"
+        shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) -> "Denied · can be requested again; in-app alerts available"
+        else -> "Denied · review in Android app settings; in-app alerts available"
     }
 
     private fun permissionState(permission: String): String {

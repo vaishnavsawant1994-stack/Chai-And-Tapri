@@ -763,6 +763,68 @@ class SqliteCounterPersistenceTest {
         instrumentation.runOnMainSync { activity.finish() }
     }
 
+    @Test fun devicePermissionsScreenRequestsOptionalNotificationAccess() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        val permissionWasGranted = context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        context.getSharedPreferences("ct04_permission_history", Context.MODE_PRIVATE).edit().remove("requested:$permission").commit()
+        val activity = instrumentation.startActivitySync(Intent(context, DevicePermissionsActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val strings = mutableListOf<String>()
+        val requestButtons = mutableListOf<Button>()
+        fun collect(view: View) {
+            if (view is TextView) strings += view.text.toString()
+            if (view is Button && view.text.toString() == "Grant Android notification permission") requestButtons += view
+            if (view is ViewGroup) for (index in 0 until view.childCount) collect(view.getChildAt(index))
+        }
+        instrumentation.runOnMainSync { collect(activity.findViewById(android.R.id.content)) }
+        assertTrue(strings.any { it.contains("Notifications") })
+        assertTrue(strings.any { it.contains("not yet delivered as system notifications") })
+        assertEquals(1, requestButtons.size)
+        instrumentation.runOnMainSync { requestButtons.single().performClick() }
+
+        fun clickAllow(node: AccessibilityNodeInfo?): Boolean {
+            if (node == null) return false
+            try {
+                val text = node.text?.toString()?.trim().orEmpty()
+                if ((text == "Allow" || text == "Allow notifications") && node.isEnabled && node.isClickable)
+                    return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                for (index in 0 until node.childCount) {
+                    val child = node.getChild(index)
+                    val clicked = try { clickAllow(child) } finally { child?.recycle() }
+                    if (clicked) return true
+                }
+                return false
+            } finally {
+                node.recycle()
+            }
+        }
+
+        if (!permissionWasGranted) {
+            val deadline = System.currentTimeMillis() + 15_000
+            while (System.currentTimeMillis() < deadline &&
+                context.checkSelfPermission(permission) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                clickAllow(instrumentation.uiAutomation.rootInActiveWindow)
+                Thread.sleep(250)
+            }
+        }
+        assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED, context.checkSelfPermission(permission))
+        Thread.sleep(500)
+        val refreshed = mutableListOf<String>()
+        instrumentation.runOnMainSync {
+            fun collectText(view: View) {
+                if (view is TextView) refreshed += view.text.toString()
+                if (view is ViewGroup) for (index in 0 until view.childCount) collectText(view.getChildAt(index))
+            }
+            collectText(activity.findViewById(android.R.id.content))
+        }
+        assertTrue(refreshed.any { it.contains("Notifications · Granted") })
+        assertTrue(refreshed.any { it.contains("remain available") })
+        instrumentation.runOnMainSync { activity.finish() }
+    }
+
     @Test fun cloudSyncScreenIsOwnerGatedAndExplainsHttpsOutboxLimits() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
