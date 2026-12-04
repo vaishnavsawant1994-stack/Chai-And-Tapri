@@ -242,7 +242,7 @@ import { captureOwnerRequestScope, isOwnerRequestScopeCurrent, StaleOwnerRespons
     if (!session || !activeShopId) return;
     $('refresh-button').disabled = true;
     invalidateReport('products');
-    setStatus($('products-status'), 'Loading latest accepted product recordsâ€¦');
+    setStatus($('products-status'), 'Loading latest accepted product records…');
     try {
       const data = await request(`/v1/dashboard/products?shopId=${encodeURIComponent(activeShopId)}`, {
         headers: { authorization: `Bearer ${session.token}` }

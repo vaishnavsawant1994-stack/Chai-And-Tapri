@@ -1462,3 +1462,6 @@ OW-03 now computes an all-history estimated item contribution only when all net-
 ## 4 December 2026 - CT-27 handover recipient disambiguation
 
 CT-27 now lists each enabled recipient with a stable local account ID, so staff sharing a display name can be distinguished. Selecting a listed account binds that account ID; free-typed labels remain unverified. Kotlin/JVM option tests passed 2/2, and the existing API 37 shift handover/encrypted-reopen/render test passed 1/1. `testDebugUnitTest assembleDebug assembleDebugAndroidTest lintDebug` completed successfully. The focused UI test did not exercise duplicate-name selection itself and no full Android suite was run. This does not verify the person receiving cash or complete staff accountability. See [CT-27 report](specs/CT-27-HANDOVER-RECIPIENT-DISAMBIGUATION-REPORT-2026-12-04.md).
+## 4 December 2026 - OW-05 product loading status text correction
+
+Corrected a mojibaked ellipsis in the Owner Product performance loading status and added a regression assertion. Local backend suite: **44 passed, 0 failed, 10 PostgreSQL-dependent skipped**. No browser visual review was performed; OW-05 and Wave 4 remain partial. See [OW-05 report](specs/OW-05-OWNER-UTF8-STATUS-REPORT-2026-12-04.md) and [current-source audit](specs/PROJECT-PROGRESS-AUDIT-2026-12-04.md).

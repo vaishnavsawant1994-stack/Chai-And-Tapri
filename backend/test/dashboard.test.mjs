@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { buildAuditHistory, buildCustomerBalances, buildDailySalesActivity, buildInventorySnapshot, buildOwnerInsights, buildProductPerformance, buildProfitReadiness, buildRecordedMoneyMovementSummary, buildShopCatalogue, buildShopOverview, buildSupplierBalances } from '../src/dashboard.mjs';
 import { formatQuantity } from '../../owner-web/quantity-format.mjs';
 import { ApiError } from '../src/errors.mjs';
@@ -15,6 +16,12 @@ const row = (serverRevision, payload, receivedAt = new Date(`2026-11-01T10:00:${
   envelope: { payload: { kind: 'projection_delta.v1', ...payload } }
 });
 const empty = { orders: [], stock: [], stockMovements: [], customerCredits: [], repayments: [], paymentEntries: [] };
+
+test('owner product loading status preserves valid UTF-8 text', async () => {
+  const source = await readFile(new URL('../../owner-web/app.js', import.meta.url), 'utf8');
+  assert.match(source, /Loading latest accepted product records…/);
+  assert.doesNotMatch(source, /recordsâ€¦/);
+});
 
 test('owner report CSV preserves Unicode and numeric negatives while neutralizing spreadsheet formulas', () => {
   const csv = buildOwnerReportCsv({
