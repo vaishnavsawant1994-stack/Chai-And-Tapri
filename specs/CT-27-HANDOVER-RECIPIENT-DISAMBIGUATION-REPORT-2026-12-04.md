@@ -36,3 +36,6 @@ The shift-close dialog now uses a dedicated account-selection dialog rather than
 - A second 169-test run completed **149 passed / 20 failed** amid Pixel Launcher ANRs and unavailable accessibility controls on unrelated screens; the handover scenario was blocked by the launcher ANR overlay. This run is not a pass and supersedes no focused evidence. A post-reboot standalone retry did not start because the instrumentation process crashed before test discovery.
 
 The focused UI path is qualified on the API 37 emulator, but broad current-source regression remains unstable. Physical device, real recipient identity/cash transfer, multi-device identity, full staff/shift module and field qualification remain open.
+## Remote CI follow-up
+
+For commit 350daa4, GitHub Actions [run 47272638256](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47272638256) passed all configured jobs: browser prototype 52/52, PostgreSQL backend 53/53, and Android JVM tests/APK builds/lint. CI does not execute emulator instrumentation; the broad API 37 stability caveat remains.

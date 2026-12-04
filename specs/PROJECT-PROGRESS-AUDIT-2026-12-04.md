@@ -21,6 +21,9 @@ Verification on this source:
 
 Detailed source and evidence scope: [CT-27 report](CT-27-HANDOVER-RECIPIENT-DISAMBIGUATION-REPORT-2026-12-04.md). The focused UI scenario is qualified on the API 37 emulator; the broad current-source suite remains unstable.
 
+## Remote CI for this source
+
+GitHub Actions [run 47272638256](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47272638256) passed all configured jobs for commit `350daa4`: browser prototype **52/52**, backend with PostgreSQL **53/53**, and Android JVM/build/lint job successful. CI does not run emulator instrumentation, so it does not resolve the unstable broad API 37 result above.
 ## Six-wave status
 
 | Wave | Current assessment | Evidence boundary / remaining work |

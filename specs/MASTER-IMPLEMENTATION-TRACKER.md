@@ -1,3 +1,6 @@
+## Current-source CT-27 remote CI verification - 4 December 2026
+
+For commit `350daa4`, GitHub Actions [run 47272638256](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47272638256) passed browser prototype 52/52, PostgreSQL backend 53/53, and Android JVM/build/lint. CI does not run emulator instrumentation; local API 37 broad regression remains unstable. See `PROJECT-PROGRESS-AUDIT-2026-12-04.md` and `CT-27-HANDOVER-RECIPIENT-DISAMBIGUATION-REPORT-2026-12-04.md`.
 ## Current-source CT-27 verified handover recipient selection - 4 December 2026
 
 Replaced the API 37 autocomplete popup with an explicit chooser listing same-name staff separately by stable account ID. The focused UI journey passed 1/1 and persisted the second same-name account ID. Kotlin/JVM 121/121; APK/unit/lint pass (0 errors / 215 warnings). One broad 169-test run passed 168/169 with an unrelated activity-launch timeout later passing focused 1/1; the next broad run was unstable at 149/169 with 20 UI failures amid Pixel Launcher ANRs. A post-reboot standalone test did not start after instrumentation process crash. The focused recipient flow is qualified; broad regression is not. See `CT-27-HANDOVER-RECIPIENT-DISAMBIGUATION-REPORT-2026-12-04.md`.
