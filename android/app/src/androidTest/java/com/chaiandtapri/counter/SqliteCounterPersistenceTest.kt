@@ -3671,6 +3671,8 @@ class SqliteCounterPersistenceTest {
             setField("Existing supplier ID", "ct18_ui_dealer")
             setField("Cash amount in rupees", "5")
             click("Record payment")
+            val paymentConfirmation = findNode(prefix = "Staff-declared cash payment")
+            assertTrue("The supplier payment should be committed before reading the persisted ledger", paymentConfirmation.text?.contains("recorded", ignoreCase = true) == true)
             CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true).use { model ->
                 assertEquals(65, model.stockLevels()["ct18_ui_tea"])
                 assertEquals(35500L, model.supplierPayablePaise("ct18_ui_dealer"))
