@@ -8,6 +8,10 @@ The complete current-source Android instrumentation suite passed **174/174**, 0 
 
 The subsequent current-source SAF recovery UI test passed **1/1 focused** after adding an incorrect-secret rejection and retry. Active order/credit/stock state remained unchanged after failed verification, the write barrier released, and the same backup restored successfully with the correct secret. This extension is newer than the 174-case run and has not yet been followed by another full regression. `ANDROID-REGRESSION-2026-12-05.md` records the boundary.
 
+## Current-source supplier payment UI test synchronization - 5 December 2026
+
+The CT-17/18 purchase/receipt/payment test now waits for the activity's committed staff-declared payment result before reading the persisted ledger. Focused API 37 test passed **1/1**; the payment is 500 paise and the remaining supplier payable is 35,500 paise. CI [run 47494496095](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47494496095) passed browser, PostgreSQL backend, Android JVM/build/lint. The full suite on this source was interrupted after QEMU stopped responding during a later UI case and has no aggregate result; latest 174/174 remains tied to `7e6848a`. See `ANDROID-REGRESSION-2026-12-05.md`.
+
 ## Current-source CT-27 remote CI verification - 4 December 2026
 
 For commit `350daa4`, GitHub Actions [run 47272638256](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47272638256) passed browser prototype 52/52, PostgreSQL backend 53/53, and Android JVM/build/lint. CI does not run emulator instrumentation; local API 37 broad regression remains unstable. See `PROJECT-PROGRESS-AUDIT-2026-12-04.md` and `CT-27-HANDOVER-RECIPIENT-DISAMBIGUATION-REPORT-2026-12-04.md`.

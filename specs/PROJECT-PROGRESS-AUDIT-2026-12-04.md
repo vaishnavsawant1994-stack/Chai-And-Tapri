@@ -86,3 +86,7 @@ The complete API 37 `Tapri_Recovery_Isolated` suite then passed **174/174**, 0 f
 ## CAT-051B incorrect-secret restore retry - focused UI follow-up - 5 December 2026
 
 After that full-suite run, the current SAF export/restore UI test passed **1/1** focused on API 37 (JUnit test duration 81.615 seconds). An incorrect recovery secret was rejected before replacement; the test verified the write barrier was released and existing orders, customer credit and stock remained unchanged. It then reopened the same backup, used the correct secret and completed restore. This test-only addition has focused evidence; a full suite has not been rerun after it. See [current regression and follow-up report](ANDROID-REGRESSION-2026-12-05.md).
+
+## CT-17/18 supplier payment UI test synchronization and broad regression attempt - 5 December 2026
+
+The focused supplier procurement UI case passed **1/1** after adding a wait for the app's committed-payment confirmation before reading the encrypted ledger. GitHub Actions [run 47494496095](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47494496095) passed configured browser, PostgreSQL backend, Android JVM/build/lint jobs for `1c779b7`. A full instrumentation rerun on this source did not complete: QEMU stopped responding during a later UI case, the runner was interrupted, and no aggregate XML was produced. The prior 174/174 run is historical for `7e6848a`; only focused results and CI are current for the newer test-only changes. See [regression report](ANDROID-REGRESSION-2026-12-05.md).
