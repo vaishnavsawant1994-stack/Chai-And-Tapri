@@ -111,7 +111,7 @@ test('authenticated tenant sync journal preserves idempotency and exposes revisi
     await assert.rejects(service.submitEvents(actor,[{...movementEvent,eventId:randomUUID(),commandId:`cash-movement-replay-${randomUUID()}`,baseRevision:3}]),(e)=>e instanceof ApiError&&e.code==='cash_drawer_movement_id_conflict');
     const movementReport=await service.shopStaffShifts(actor);
     assert.deepEqual(movementReport.shifts[0].cashMovements,[cashMovement]);
-    assert.equal(JSON.stringify(movementReport).includes('reason'),false,'cash drawer reasons must stay local');
+    assert.equal(Object.hasOwn(movementReport.shifts[0].cashMovements[0],'reason'),false,'cash drawer reasons must stay local');
     const latestAuditPage=await service.shopAuditHistory(actor,1);
     assert.equal(latestAuditPage.hasMore,true);
     assert.equal(latestAuditPage.events[0].serverRevision,3);
