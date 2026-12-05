@@ -6,6 +6,8 @@ Focused API 37 test `paymentUiRecordsUdharAgainstSavedCustomerProfile` passed 1/
 
 The complete current-source Android instrumentation suite passed **174/174**, 0 failures/errors/skips, in 18m06s on `Tapri_Recovery_Isolated`. It includes the CT-10 partial-Udhar UI test and current synthetic recovery/transaction workflows. GitHub Actions [run 47489907533](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47489907533) passed browser, PostgreSQL backend, Android JVM/build/lint. The emulator run remains separate from CI. See `ANDROID-REGRESSION-2026-12-05.md`; physical and production qualification gates remain open.
 
+The subsequent current-source SAF recovery UI test passed **1/1 focused** after adding an incorrect-secret rejection and retry. Active order/credit/stock state remained unchanged after failed verification, the write barrier released, and the same backup restored successfully with the correct secret. This extension is newer than the 174-case run and has not yet been followed by another full regression. `ANDROID-REGRESSION-2026-12-05.md` records the boundary.
+
 ## Current-source CT-27 remote CI verification - 4 December 2026
 
 For commit `350daa4`, GitHub Actions [run 47272638256](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47272638256) passed browser prototype 52/52, PostgreSQL backend 53/53, and Android JVM/build/lint. CI does not run emulator instrumentation; local API 37 broad regression remains unstable. See `PROJECT-PROGRESS-AUDIT-2026-12-04.md` and `CT-27-HANDOVER-RECIPIENT-DISAMBIGUATION-REPORT-2026-12-04.md`.

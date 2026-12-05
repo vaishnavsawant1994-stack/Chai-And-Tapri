@@ -82,3 +82,7 @@ Focused API 37 instrumentation `paymentUiRecordsUdharAgainstSavedCustomerProfile
 ## Superseding current-source Android regression - 5 December 2026
 
 The complete API 37 `Tapri_Recovery_Isolated` suite then passed **174/174**, 0 failures/errors/skips, in 18m06s. It includes the partial Udhar Payment case above and current recovery, transaction and shopkeeper UI tests. JUnit and HTML locations and scope limitations are recorded in [Android regression report](ANDROID-REGRESSION-2026-12-05.md). GitHub Actions [run 47489907533](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47489907533) also passed browser prototype, PostgreSQL backend integration, Android JVM, APK builds and lint for `7e6848a`. This does not qualify physical hardware/field behavior, physical key-loss/power/storage failure, second-device/person recovery, independent security review, all six waves or production release.
+
+## CAT-051B incorrect-secret restore retry - focused UI follow-up - 5 December 2026
+
+After that full-suite run, the current SAF export/restore UI test passed **1/1** focused on API 37 (JUnit test duration 81.615 seconds). An incorrect recovery secret was rejected before replacement; the test verified the write barrier was released and existing orders, customer credit and stock remained unchanged. It then reopened the same backup, used the correct secret and completed restore. This test-only addition has focused evidence; a full suite has not been rerun after it. See [current regression and follow-up report](ANDROID-REGRESSION-2026-12-05.md).

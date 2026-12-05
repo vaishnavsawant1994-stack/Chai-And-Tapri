@@ -2392,11 +2392,50 @@ class SqliteCounterPersistenceTest {
                 Thread.sleep(100)
             }
             if (pickerHasOpen) clickText("Open")
-            setText("Recovery secret (12+ characters)", recoverySecret)
+            setText("Recovery secret (12+ characters)", "incorrect-synthetic-secret-2026")
             clickText("Continue")
             var verificationText = ""
             val verificationDeadline = System.currentTimeMillis() + 90_000
             while (System.currentTimeMillis() < verificationDeadline) {
+                verificationText = visibleNames().joinToString(" | ")
+                if (verificationText.contains("Backup verified", ignoreCase = true) || verificationText.contains("Backup verification failed", ignoreCase = true)) break
+                Thread.sleep(100)
+            }
+            assertTrue("An incorrect recovery secret must be rejected before replacement: $verificationText", verificationText.contains("Backup verification failed", ignoreCase = true))
+            assertFalse("Incorrect recovery secret must not offer a verified replacement", verificationText.contains("Backup verified", ignoreCase = true))
+            assertNull("Failed verification must release the global write barrier", BusinessWriteBarrier.currentMaintenance())
+            val activeModelField = MainActivity::class.java.getDeclaredField("model").apply { isAccessible = true }
+            val activeBeforeRetry = activeModelField.get(activity) as CounterModel
+            assertEquals("Failed verification must preserve active orders", 2, activeBeforeRetry.allOrders().size)
+            assertEquals("Failed verification must preserve active customer credit", 0, activeBeforeRetry.creditBalance("saf_roundtrip_customer"))
+            assertEquals(7, activeBeforeRetry.stockLevels()["saf_roundtrip_tea"])
+
+            // Verification failures discard the entered secret. Re-open the same
+            // SAF document and prove the owner can retry with the correct secret.
+            instrumentation.runOnMainSync { menuMethod.invoke(activity) }
+            clickText("Restore from backup")
+            var retryPicker = ""
+            val retryPickerDeadline = System.currentTimeMillis() + 30_000
+            while (System.currentTimeMillis() < retryPickerDeadline) {
+                retryPicker = visibleNames().joinToString(" | ")
+                if (retryPicker.contains(backupName, ignoreCase = true)) break
+                Thread.sleep(100)
+            }
+            assertTrue("The same backup should remain selectable after failed verification: $retryPicker", retryPicker.contains(backupName, ignoreCase = true))
+            clickText(backupName)
+            pickerHasOpen = false
+            val retryOpenDeadline = System.currentTimeMillis() + 10_000
+            while (System.currentTimeMillis() < retryOpenDeadline) {
+                pickerHasOpen = visibleNames().any { it.equals("Open", ignoreCase = true) }
+                if (pickerHasOpen) break
+                Thread.sleep(100)
+            }
+            if (pickerHasOpen) clickText("Open")
+            setText("Recovery secret (12+ characters)", recoverySecret)
+            clickText("Continue")
+            verificationText = ""
+            val correctSecretDeadline = System.currentTimeMillis() + 90_000
+            while (System.currentTimeMillis() < correctSecretDeadline) {
                 verificationText = visibleNames().joinToString(" | ")
                 if (verificationText.contains("Backup verified", ignoreCase = true) || verificationText.contains("Backup verification failed", ignoreCase = true)) break
                 Thread.sleep(100)
