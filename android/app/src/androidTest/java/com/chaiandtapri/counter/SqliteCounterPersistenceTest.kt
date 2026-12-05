@@ -6875,6 +6875,74 @@ class SqliteCounterPersistenceTest {
         }
     }
 
+    @Test fun paymentUiRecordsUdharAgainstSavedCustomerProfile() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        LocalSessionState.establish("Synthetic CT-10 Payment Owner")
+        val seed = CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true)
+        assertTrue(seed.saveProduct(TapriProduct("ct10_profile_tea", "CT10 Profile Tea", "Chai", 1800, priceConfirmed = true)).contains("Product saved"))
+        assertTrue(seed.confirmOpeningStock("ct10_profile_tea", 3, "synthetic CT-10 payment", "ct10-profile-stock").contains("3 units"))
+        assertTrue(seed.saveCustomerProfile(CustomerProfile("ct10-profile-customer", "Payment Customer")).contains("profile saved"))
+        val draft = seed.apply("ct10-profile-order", ProposedCommand("create", null, "Synthetic payment due", "ct10_profile_tea", 1))
+        assertTrue(draft.startsWith("Order #"))
+        val orderNumber = seed.allOrders().single().number
+        assertTrue(seed.apply("ct10-profile-ready", ProposedCommand("ready", orderNumber, "Ready")).contains("ready"))
+        assertTrue(seed.apply("ct10-profile-given", ProposedCommand("given", orderNumber, "Given")).contains("given"))
+        seed.close()
+        val activity = instrumentation.startActivitySync(Intent(context, PaymentActivity::class.java)
+            .putExtra(PaymentActivity.EXTRA_ORDER_NUMBER, orderNumber).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            fun node(prefix: String): AccessibilityNodeInfo {
+                repeat(100) {
+                    val root = instrumentation.uiAutomation.rootInActiveWindow
+                    fun find(current: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+                        if (current == null) return null
+                        if (current.text?.toString()?.startsWith(prefix, ignoreCase = true) == true) return AccessibilityNodeInfo.obtain(current)
+                        for (index in 0 until current.childCount) current.getChild(index)?.let { child ->
+                            val found = try { find(child) } finally { child.recycle() }
+                            if (found != null) return found
+                        }
+                        return null
+                    }
+                    val found = try { find(root) } finally { root?.recycle() }
+                    found?.let { return it }
+                    Thread.sleep(100)
+                }
+                throw AssertionError("Payment UI element not found: $prefix")
+            }
+            fun click(prefix: String) {
+                val target = node(prefix)
+                try { assertTrue("Unable to select $prefix", target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) }
+                finally { target.recycle() }
+            }
+            click("Record Udhar for existing customer ID")
+            click("Payment Customer")
+            click("Continue")
+            val visible = mutableListOf<String>()
+            instrumentation.runOnMainSync {
+                fun collect(view: View) {
+                    if (view is TextView) visible += view.text.toString()
+                    if (view is ViewGroup) for (index in 0 until view.childCount) view.getChildAt(index)?.let(::collect)
+                }
+                collect(activity.findViewById(android.R.id.content))
+            }
+            instrumentation.runOnMainSync { activity.finish() }
+            instrumentation.waitForIdleSync()
+            val saved = CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true)
+            try {
+                val order = saved.allOrders().single()
+                assertEquals("Payment UI result: $visible; order=$order; entries=${saved.paymentHistory()}", 1800, order.creditPaise)
+                assertEquals(0, order.duePaise)
+                assertEquals(1800, saved.creditBalance("ct10-profile-customer"))
+                assertEquals("ct10-profile-customer", saved.paymentHistory().single { it.status == "receivable" }.customerId)
+            } finally { saved.close() }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish(); LocalSessionState.clear() }
+            context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        }
+    }
+
     @Test fun quickSaleUiRecordsCashAndUpiPendingAsDifferentPaymentStates() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
