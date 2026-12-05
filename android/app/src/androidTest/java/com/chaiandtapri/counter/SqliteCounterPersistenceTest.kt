@@ -6916,8 +6916,32 @@ class SqliteCounterPersistenceTest {
                 try { assertTrue("Unable to select $prefix", target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) }
                 finally { target.recycle() }
             }
+            fun enterAmount(value: String) {
+                repeat(100) {
+                    val root = instrumentation.uiAutomation.rootInActiveWindow
+                    fun find(current: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+                        if (current == null) return null
+                        if (current.className?.toString() == EditText::class.java.name) return AccessibilityNodeInfo.obtain(current)
+                        for (index in 0 until current.childCount) current.getChild(index)?.let { child ->
+                            val found = try { find(child) } finally { child.recycle() }
+                            if (found != null) return found
+                        }
+                        return null
+                    }
+                    val field = try { find(root) } finally { root?.recycle() }
+                    if (field != null) {
+                        try { assertTrue("Udhar amount should be editable", field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                        })) } finally { field.recycle() }
+                        return
+                    }
+                    Thread.sleep(100)
+                }
+                throw AssertionError("Payment Udhar amount field was not shown")
+            }
             click("Record Udhar for existing customer ID")
             click("Payment Customer")
+            enterAmount("7.25")
             click("Continue")
             val visible = mutableListOf<String>()
             instrumentation.runOnMainSync {
@@ -6932,10 +6956,16 @@ class SqliteCounterPersistenceTest {
             val saved = CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true)
             try {
                 val order = saved.allOrders().single()
-                assertEquals("Payment UI result: $visible; order=$order; entries=${saved.paymentHistory()}", 1800, order.creditPaise)
-                assertEquals(0, order.duePaise)
-                assertEquals(1800, saved.creditBalance("ct10-profile-customer"))
-                assertEquals("ct10-profile-customer", saved.paymentHistory().single { it.status == "receivable" }.customerId)
+                assertEquals("Payment UI result: $visible; order=$order; entries=${saved.paymentHistory()}", 725, order.creditPaise)
+                assertEquals(1075, order.duePaise)
+                assertEquals(Payment.CREDIT, order.payment)
+                assertEquals(725, order.creditPaise)
+                assertEquals(725, saved.creditBalance("ct10-profile-customer"))
+                val receivable = saved.paymentHistory().single { it.status == "receivable" }
+                assertEquals("ct10-profile-customer", receivable.customerId)
+                assertEquals(725, receivable.amountPaise)
+                assertEquals(2, saved.stockLevels()["ct10_profile_tea"])
+                assertEquals(1, saved.stockMovements().count { it.reason == "sale_handover" })
             } finally { saved.close() }
         } finally {
             instrumentation.runOnMainSync { activity.finish(); LocalSessionState.clear() }

@@ -1,3 +1,7 @@
+## Current-source CT-10 partial Udhar from Payment - 5 December 2026
+
+Focused API 37 test `paymentUiRecordsUdharAgainstSavedCustomerProfile` passed 1/1 for an actual Payment UI partial-credit flow. A synthetic INR 18 order recorded INR 7.25 against a saved customer; after closing the screen and reopening encrypted storage, the test verified INR 10.75 remaining due, INR 7.25 order/customer credit, receivable ledger amount, credit state, and one inventory handover movement. JUnit evidence is in `android/app/build/outputs/androidTest-results/connected/debug/`. Full Android regression not rerun; CT-10, CAT-051B and the overall six-wave product remain partial. See `PROJECT-PROGRESS-AUDIT-2026-12-04.md`.
+
 ## Current-source CT-27 remote CI verification - 4 December 2026
 
 For commit `350daa4`, GitHub Actions [run 47272638256](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47272638256) passed browser prototype 52/52, PostgreSQL backend 53/53, and Android JVM/build/lint. CI does not run emulator instrumentation; local API 37 broad regression remains unstable. See `PROJECT-PROGRESS-AUDIT-2026-12-04.md` and `CT-27-HANDOVER-RECIPIENT-DISAMBIGUATION-REPORT-2026-12-04.md`.
