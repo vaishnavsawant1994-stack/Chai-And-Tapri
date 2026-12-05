@@ -108,7 +108,7 @@ test('authenticated tenant sync journal preserves idempotency and exposes revisi
     const cashMovement={movementId:randomUUID(),shiftId:shift.shiftId,direction:'cash_in',amountPaise:250};
     const movementEvent={type:'business.command.v1',schemaVersion:1,eventId:randomUUID(),commandId:`cash-movement-${randomUUID()}`,businessId:enrollment.businessId,shopId:enrollment.shopId,deviceId,baseRevision:2,payload:{...projectionDelta([]),staffShifts:[{...shift,expectedCashPaise:1250}],cashDrawerMovements:[cashMovement]}};
     assert.equal((await service.submitEvents(actor,[movementEvent])).results[0].status,'accepted');
-    await assert.rejects(service.submitEvents(actor,[{...movementEvent,eventId:randomUUID(),commandId:`cash-movement-replay-${randomUUID()}`}]),(e)=>e instanceof ApiError&&e.code==='cash_drawer_movement_id_conflict');
+    await assert.rejects(service.submitEvents(actor,[{...movementEvent,eventId:randomUUID(),commandId:`cash-movement-replay-${randomUUID()}`,baseRevision:3}]),(e)=>e instanceof ApiError&&e.code==='cash_drawer_movement_id_conflict');
     const movementReport=await service.shopStaffShifts(actor);
     assert.deepEqual(movementReport.shifts[0].cashMovements,[cashMovement]);
     assert.equal(JSON.stringify(movementReport).includes('reason'),false,'cash drawer reasons must stay local');
