@@ -670,6 +670,7 @@ class CounterModelTest {
         assertTrue(createPayload.sendable)
         assertTrue(createPayload.json!!.contains("projection_delta.v1"))
         assertTrue(createPayload.json.contains("\"orderNumber\":12"))
+        assertFalse("Cash movement field is omitted when unused for strict-v1 server compatibility", createPayload.json.contains("cashDrawerMovements"))
         assertFalse(createPayload.json.contains("audit"))
         assertFalse(createPayload.json.contains("cancelReason"))
         model.cancelOrder(12, "private note 9876543210", "prefixed-cancel-1", model.allOrders().single().revision)
@@ -725,6 +726,18 @@ class CounterModelTest {
         ))
         assertTrue(shiftClose.sendable)
         assertTrue(shiftClose.json!!.contains("\"closingCashPaise\":900"))
+        val drawerSession = CashDrawerSession("local-drawer-private-id", 1000, 1)
+        val drawerBefore = before.copy(cashDrawerSessions = listOf(drawerSession))
+        val drawerMovement = CashDrawerMovement("local-movement-private-id", drawerSession.sessionId, "cash_in", 250, "Private cash reason")
+        val drawerAfter = drawerBefore.copy(cashDrawerMovements = listOf(drawerMovement))
+        val drawerPayload = SyncOutboxPayloadEncoder.between(drawerBefore, drawerAfter)
+        assertTrue(drawerPayload.blockedReason.orEmpty(), drawerPayload.sendable)
+        val drawerJson = drawerPayload.json!!
+        assertTrue(drawerJson.contains("\"cashDrawerMovements\":[{"))
+        assertTrue(drawerJson.contains("\"direction\":\"cash_in\""))
+        assertTrue(drawerJson.contains("\"amountPaise\":250"))
+        assertTrue(drawerJson.contains("\"expectedCashPaise\":1250"))
+        listOf("local-drawer-private-id", "local-movement-private-id", "Private cash reason").forEach { assertFalse(drawerJson.contains(it)) }
         val closedShift = privateShift.copy(closingCashPaise = 900, closedAt = 2000)
         val localReceiptOnly = SyncOutboxPayloadEncoder.between(
             before.copy(cashDrawerSessions = listOf(closedShift)),

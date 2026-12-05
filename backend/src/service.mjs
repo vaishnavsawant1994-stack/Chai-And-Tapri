@@ -30,7 +30,7 @@ export function authorizeProjectionForRole(role, payload, stockBefore = new Map(
   if (role === 'owner' || role === 'manager') return true;
   if (role !== 'cashier') throw new ApiError(403, 'business_sync_role_denied');
   if ((payload.catalogue ?? []).length > 0) throw new ApiError(403, 'cashier_catalogue_permission_denied');
-  const privilegedFamilies = ['expenses', 'purchaseReceipts', 'supplierPayments', 'purchaseReturns'];
+  const privilegedFamilies = ['expenses', 'purchaseReceipts', 'supplierPayments', 'purchaseReturns', 'cashDrawerMovements'];
   if (privilegedFamilies.some((field) => (payload[field] ?? []).length > 0)) throw new ApiError(403, 'cashier_business_permission_denied');
   const labeledProducts = [
     ...(payload.orders ?? []).flatMap((order) => order.lines ?? []),
@@ -118,7 +118,7 @@ export function authorizeProjectionForRole(role, payload, stockBefore = new Map(
 /** Validate the only Android payload contract currently eligible for upload. */
 export function validateProjectionDelta(payload) {
   const requiredTopKeys = ['kind','orders','stock','stockMovements','customerCredits','repayments','paymentEntries'];
-  const allowedTopKeys = [...requiredTopKeys, 'expenses', 'purchaseReceipts', 'supplierPayments', 'purchaseReturns', 'staffShifts', 'catalogue'];
+  const allowedTopKeys = [...requiredTopKeys, 'expenses', 'purchaseReceipts', 'supplierPayments', 'purchaseReturns', 'staffShifts', 'cashDrawerMovements', 'catalogue'];
   if (!object(payload) || requiredTopKeys.some((key) => !Object.hasOwn(payload, key)) ||
     Object.keys(payload).some((key) => !allowedTopKeys.includes(key)) || payload.kind !== 'projection_delta.v1') throw new ApiError(400, 'invalid_projection_delta');
   for (const key of requiredTopKeys.slice(1)) if (!Array.isArray(payload[key]) || payload[key].length > 500) throw new ApiError(400, 'invalid_projection_delta');
@@ -127,9 +127,10 @@ export function validateProjectionDelta(payload) {
   const supplierPayments = payload.supplierPayments ?? [];
   const purchaseReturns = payload.purchaseReturns ?? [];
   const staffShifts = payload.staffShifts ?? [];
+  const cashDrawerMovements = payload.cashDrawerMovements ?? [];
   const catalogue = payload.catalogue ?? [];
-  if (![expenses, purchaseReceipts, supplierPayments, purchaseReturns, staffShifts, catalogue].every((items) => Array.isArray(items) && items.length <= 500)) throw new ApiError(400, 'invalid_projection_delta');
-  if (payload.orders.length + payload.stock.length + payload.stockMovements.length + payload.customerCredits.length + payload.repayments.length + payload.paymentEntries.length + expenses.length + purchaseReceipts.length + supplierPayments.length + purchaseReturns.length + staffShifts.length + catalogue.length === 0) throw new ApiError(400, 'empty_projection_delta');
+  if (![expenses, purchaseReceipts, supplierPayments, purchaseReturns, staffShifts, cashDrawerMovements, catalogue].every((items) => Array.isArray(items) && items.length <= 500)) throw new ApiError(400, 'invalid_projection_delta');
+  if (payload.orders.length + payload.stock.length + payload.stockMovements.length + payload.customerCredits.length + payload.repayments.length + payload.paymentEntries.length + expenses.length + purchaseReceipts.length + supplierPayments.length + purchaseReturns.length + staffShifts.length + cashDrawerMovements.length + catalogue.length === 0) throw new ApiError(400, 'empty_projection_delta');
 
   const catalogueIds = new Set();
   const productKeys = ['productId','name','category','unitPricePaise','active','favorite','priceConfirmed','aliases','reorderThreshold','estimatedUnitCostPaise','scanCode','unitLabel','purchaseUnitLabel','baseUnitsPerPurchaseUnit'];
@@ -227,6 +228,13 @@ export function validateProjectionDelta(payload) {
       (shift.closingCashPaise !== null && !isInt(shift.closingCashPaise, { min: 0, max: 100_000_000 })) ||
       ((shift.closedAtEpochMs === null) !== (shift.closingCashPaise === null))) throw new ApiError(400, 'invalid_projection_delta');
     shiftIds.add(shift.shiftId);
+  }
+  const movementIds = new Set();
+  for (const movement of cashDrawerMovements) {
+    if (!hasExactKeys(movement, ['movementId','shiftId','direction','amountPaise']) || !UUID.test(movement.movementId ?? '') ||
+      !UUID.test(movement.shiftId ?? '') || movementIds.has(movement.movementId) || !enumIs(movement.direction, ['cash_in','cash_out']) ||
+      !isInt(movement.amountPaise, { min: 1, max: 100_000_000 })) throw new ApiError(400, 'invalid_projection_delta');
+    movementIds.add(movement.movementId);
   }
   return true;
 }
@@ -341,6 +349,18 @@ export function applyStaffShiftLedgerDelta(ledger, payload) {
       if (previous.closedAtEpochMs !== null && JSON.stringify(previous) !== JSON.stringify(shift)) throw new ApiError(409, 'staff_shift_closed_identity_conflict');
     }
     ledger.set(shift.shiftId, shift);
+  }
+}
+
+export function emptyCashDrawerMovementLedger() { return new Map(); }
+
+/** Cash movements are append-only, privacy-minimized declarations attached to an open shift. */
+export function applyCashDrawerMovementLedgerDelta(ledger, payload, shifts) {
+  for (const movement of payload.cashDrawerMovements ?? []) {
+    const shift = shifts.get(movement.shiftId);
+    if (!shift || shift.closedAtEpochMs !== null) throw new ApiError(409, 'cash_drawer_movement_shift_unavailable');
+    if (ledger.has(movement.movementId)) throw new ApiError(409, 'cash_drawer_movement_id_conflict');
+    ledger.set(movement.movementId, movement);
   }
 }
 
@@ -1200,7 +1220,8 @@ export class SyncService {
               orders: payload.orders?.length ?? 0, stock: payload.stock?.length ?? 0,
               payments: payload.paymentEntries?.length ?? 0, expenses: payload.expenses?.length ?? 0,
               purchases: (payload.purchaseReceipts?.length ?? 0) + (payload.purchaseReturns?.length ?? 0),
-              customerRecords: (payload.customerCredits?.length ?? 0) + (payload.repayments?.length ?? 0)
+              customerRecords: (payload.customerCredits?.length ?? 0) + (payload.repayments?.length ?? 0),
+              cashDrawerMovements: payload.cashDrawerMovements?.length ?? 0
             } : { unknown: true }
           };
         }),
@@ -1222,10 +1243,23 @@ export class SyncService {
       if (!shop.rowCount || shop.rows[0].business_id !== actor.business_id) throw new ApiError(403, 'shop_access_denied');
       const journal = await c.query('SELECT server_revision,envelope,received_at FROM sync_events WHERE shop_id=$1 ORDER BY server_revision', [actor.shop_id]);
       const ledger = emptyStaffShiftLedger();
-      for (const row of journal.rows) if (row.envelope?.payload?.kind === 'projection_delta.v1') applyStaffShiftLedgerDelta(ledger, row.envelope.payload);
+      const cashMovements = emptyCashDrawerMovementLedger();
+      for (const row of journal.rows) if (row.envelope?.payload?.kind === 'projection_delta.v1') {
+        applyStaffShiftLedgerDelta(ledger, row.envelope.payload);
+        applyCashDrawerMovementLedgerDelta(cashMovements, row.envelope.payload, ledger);
+      }
       const shifts = [...ledger.values()].sort((a, b) => b.openedAtEpochMs - a.openedAtEpochMs || a.shiftId.localeCompare(b.shiftId));
-      return { shopId: actor.shop_id, shopName: shop.rows[0].display_name, serverRevision: Number(shop.rows[0].server_revision), shiftCount: shifts.length, shifts,
-        evidence: { scope: 'Summaries from server-accepted device declarations only.', identity: 'Operator labels and notes are omitted; these records do not authenticate a staff member.', cash: 'Opening, expected and counted cash are device-reported and are not independently reconciled.', time: 'Shift times use the device clock and are not server-verified.', limitation: 'This is an operational shift summary, not attendance, payroll or a staff-performance report.' } };
+      const movementsByShift = new Map();
+      for (const movement of cashMovements.values()) {
+        const list = movementsByShift.get(movement.shiftId) ?? [];
+        list.push(movement); movementsByShift.set(movement.shiftId, list);
+      }
+      const projectedShifts = shifts.map((shift) => ({
+        ...shift,
+        cashMovements: movementsByShift.get(shift.shiftId) ?? []
+      }));
+      return { shopId: actor.shop_id, shopName: shop.rows[0].display_name, serverRevision: Number(shop.rows[0].server_revision), shiftCount: shifts.length, shifts: projectedShifts,
+        evidence: { scope: 'Summaries from server-accepted device declarations only.', identity: 'Operator labels, handover details and free-text drawer movement reasons are omitted; these records do not authenticate a staff member.', cash: 'Opening, expected, counted, and cash-in/out amounts are device-reported staff declarations and are not independently reconciled.', time: 'Shift times use the device clock and are not server-verified.', limitation: 'This is an operational shift summary, not attendance, payroll or a staff-performance report.' } };
     });
   }
 
@@ -1239,6 +1273,7 @@ export class SyncService {
       const supplierLedger = emptySupplierLedger();
       const customerLedger = emptyCustomerLedger();
       const staffShiftLedger = emptyStaffShiftLedger();
+      const cashDrawerMovementLedger = emptyCashDrawerMovementLedger();
       const stockLedger = new Map();
       const creditState = new Map();
       const orderState = new Map();
@@ -1249,6 +1284,7 @@ export class SyncService {
         applySupplierLedgerDelta(supplierLedger, row.envelope.payload);
         applyCustomerLedgerDelta(customerLedger, row.envelope.payload);
         applyStaffShiftLedgerDelta(staffShiftLedger, row.envelope.payload);
+        applyCashDrawerMovementLedgerDelta(cashDrawerMovementLedger, row.envelope.payload, staffShiftLedger);
         for (const item of row.envelope.payload.stock ?? []) stockLedger.set(item.productId, item.quantity);
         for (const credit of row.envelope.payload.customerCredits ?? []) creditState.set(credit.creditId, credit);
         for (const order of row.envelope.payload.orders ?? []) orderState.set(order.orderNumber, order);
@@ -1285,6 +1321,7 @@ export class SyncService {
         applySupplierLedgerDelta(supplierLedger, e.payload);
         applyCustomerLedgerDelta(customerLedger, e.payload);
         applyStaffShiftLedgerDelta(staffShiftLedger, e.payload);
+        applyCashDrawerMovementLedgerDelta(cashDrawerMovementLedger, e.payload, staffShiftLedger);
         const next = revision + 1;
         await c.query(`INSERT INTO sync_events(business_id,shop_id,server_revision,event_id,command_id,device_id,actor_user_id,actor_role,event_type,schema_version,base_revision,payload_hash,envelope)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,1,$10,$11,$12)`, [actor.business_id,actor.shop_id,next,e.eventId,e.commandId,e.deviceId,actor.user_id,actor.role,e.type,e.baseRevision,payloadHash,e]);

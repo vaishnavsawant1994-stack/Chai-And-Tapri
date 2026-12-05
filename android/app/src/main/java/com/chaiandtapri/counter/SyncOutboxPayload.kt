@@ -35,6 +35,7 @@ object SyncOutboxPayloadEncoder {
         val stockIds = (before.stock.keys + after.stock.keys).toSortedSet()
         val stock = stockIds.filter { before.stock[it] != after.stock[it] }.map { it to after.stock[it] }
         val movements = after.stockMovements.drop(before.stockMovements.size)
+        val cashMovements = after.cashDrawerMovements.drop(before.cashDrawerMovements.size)
         val credits = changedBy(before.customerCredits, after.customerCredits, CustomerCredit::creditId)
         val repayments = after.creditRepayments.drop(before.creditRepayments.size)
         val payments = after.paymentEntries.drop(before.paymentEntries.size)
@@ -71,7 +72,7 @@ object SyncOutboxPayloadEncoder {
             credits.any { !it.syncId.isOpaqueUuid() } || repayments.any { !it.syncId.isOpaqueUuid() } || payments.any { !it.syncId.isOpaqueUuid() }) {
             return SyncOutboxPayload(null, null, "opaque_customer_sync_identity_required")
         }
-        if (orders.isEmpty() && stock.isEmpty() && movements.isEmpty() && credits.isEmpty() && repayments.isEmpty() && payments.isEmpty() && expenses.isEmpty() && receipts.isEmpty() && supplierPayments.isEmpty() && purchaseReturns.isEmpty() && shifts.isEmpty()) {
+        if (orders.isEmpty() && stock.isEmpty() && movements.isEmpty() && cashMovements.isEmpty() && credits.isEmpty() && repayments.isEmpty() && payments.isEmpty() && expenses.isEmpty() && receipts.isEmpty() && supplierPayments.isEmpty() && purchaseReturns.isEmpty() && shifts.isEmpty()) {
             return SyncOutboxPayload(null, null, "empty_delta")
         }
 
@@ -151,6 +152,16 @@ object SyncOutboxPayloadEncoder {
                 long("openedAtEpochMs", session.openedAt); append(','); nullableLong("closedAtEpochMs", session.closedAt); append(',')
                 number("openingCashPaise", session.openingCashPaise); append(','); long("expectedCashPaise", expected); append(',')
                 nullableNumber("closingCashPaise", session.closingCashPaise); append('}')
+            }
+            if (cashMovements.isNotEmpty()) {
+                append(','); append("\"cashDrawerMovements\":"); array(cashMovements) { movement ->
+                    val sessionId = after.cashDrawerSessions.firstOrNull { it.sessionId == movement.sessionId }?.sessionId
+                        ?: return SyncOutboxPayload(null, null, "cash_drawer_movement_session_missing")
+                    val stableId = java.util.UUID.nameUUIDFromBytes(movement.movementId.toByteArray(Charsets.UTF_8)).toString()
+                    val stableSessionId = java.util.UUID.nameUUIDFromBytes(sessionId.toByteArray(Charsets.UTF_8)).toString()
+                    append('{'); field("movementId", stableId); append(','); field("shiftId", stableSessionId); append(',')
+                    field("direction", movement.kind); append(','); number("amountPaise", movement.amountPaise); append('}')
+                }
             }
             append('}')
         }

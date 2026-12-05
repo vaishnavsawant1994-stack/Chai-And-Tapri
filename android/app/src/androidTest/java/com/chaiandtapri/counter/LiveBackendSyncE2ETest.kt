@@ -595,6 +595,62 @@ class LiveBackendSyncE2ETest {
         }
     }
 
+    @Test fun androidDrawerCashMovementsReachPrivacyMinimizedOwnerShiftProjection() {
+        val endpointBase = InstrumentationRegistry.getArguments().getString("syncE2eEndpoint")
+        assumeTrue("Provide syncE2eEndpoint for the isolated drawer-movement drill.", !endpointBase.isNullOrBlank())
+        val priorSocketFactory = HttpsURLConnection.getDefaultSSLSocketFactory()
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val suffix = UUID.randomUUID().toString().replace("-", "")
+        val databaseName = "drawer_movement_e2e_$suffix.db"
+        val namespace = "drawer_movement_e2e_$suffix"
+        var persistence: SqliteCounterPersistence? = null
+        var model: CounterModel? = null
+        var owner: SyncSession? = null
+        try {
+            configureTestTrust()
+            val transport = HttpsSyncHttpTransport(connectTimeoutMs = 5_000, readTimeoutMs = 5_000)
+            val session = SyncAccountClient(transport).register(
+                endpointBase!!,
+                SyncRegistration("drawer-owner-$suffix@example.test", "Synthetic-Only-Password-2026!", "Synthetic Owner", "Synthetic Drawer Business", "Synthetic Drawer Shop", UUID.randomUUID().toString(), "API 37 Drawer E2E")
+            )
+            owner = session
+            instrumentation.runOnMainSync { LocalSessionState.establish("Synthetic drawer owner") }
+            persistence = SqliteCounterPersistence(context, databaseName, namespace)
+            model = CounterModel(persistence!!, requireConfiguredProducts = true)
+            val openCommand = "drawer-open-$suffix"
+            assertTrue(model!!.openCashDrawer(1_000, openCommand).contains("Cash drawer opened"))
+            val movementCommand = "drawer-move-$suffix"
+            assertTrue(model!!.recordCashDrawerMovement("cash_in", 250, "Private synthetic reason", movementCommand).contains("Cash added"))
+            val pending = persistence!!.loadPendingSyncEvents(20)
+            assertEquals(setOf(openCommand, movementCommand), pending.map { it.commandId }.toSet())
+            val sync = SyncRunner(PersistenceSyncJournal(persistence!!), transport).push(session.endpointBase, session.identity, session.bearerToken)
+            assertEquals(2, sync.acknowledged)
+            assertTrue(persistence!!.loadPendingSyncEvents(20).isEmpty())
+
+            val shifts = getJson("${session.endpointBase}/v1/dashboard/shifts?shopId=${session.identity.shopId}", session.bearerToken)
+            assertEquals(1, shifts.getInt("shiftCount"))
+            val shift = shifts.getJSONArray("shifts").getJSONObject(0)
+            assertEquals(1_250L, shift.getLong("expectedCashPaise"))
+            val cashMovements = shift.getJSONArray("cashMovements")
+            assertEquals(1, cashMovements.length())
+            assertEquals("cash_in", cashMovements.getJSONObject(0).getString("direction"))
+            assertEquals(250, cashMovements.getJSONObject(0).getInt("amountPaise"))
+            assertTrue("Owner projection must not expose local movement ID or reason", !shifts.toString().contains(movementCommand) && !shifts.toString().contains("Private synthetic reason"))
+            SyncAccountClient(transport).logout(session)
+        } finally {
+            model?.close()
+            persistence?.close()
+            instrumentation.runOnMainSync { LocalSessionState.clear() }
+            context.deleteDatabase(databaseName)
+            context.getSharedPreferences("chai_tapri_secure_key_envelope.$namespace", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+            runCatching { SecureDatabaseKeyManager.removeWrappingKeyForTests(namespace) }
+            runCatching { SyncSessionVault(context, namespace).clear() }
+            runCatching { owner?.let { SyncAccountClient(HttpsSyncHttpTransport()).logout(it) } }
+            HttpsURLConnection.setDefaultSSLSocketFactory(priorSocketFactory)
+        }
+    }
+
     private fun resumeAfterProcessDeath(endpointBase: String, context: android.content.Context, instrumentation: android.app.Instrumentation) {
         val processDeathState = File(context.noBackupFilesDir, "cat052-process-death-state.json")
         assertTrue("First phase must leave a synthetic encrypted outbox before the host force-stops the app.", processDeathState.isFile)

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ApiError, applyCustomerLedgerDelta, applyProductCatalogueDelta, applyProductUnitLabelDelta, applySupplierLedgerDelta, applyStaffShiftLedgerDelta, authorizeProjectionForRole, emptyCustomerLedger, emptySupplierLedger, emptyStaffShiftLedger, validateProjectionDelta } from '../src/service.mjs';
+import { ApiError, applyCashDrawerMovementLedgerDelta, applyCustomerLedgerDelta, applyProductCatalogueDelta, applyProductUnitLabelDelta, applySupplierLedgerDelta, applyStaffShiftLedgerDelta, authorizeProjectionForRole, emptyCashDrawerMovementLedger, emptyCustomerLedger, emptySupplierLedger, emptyStaffShiftLedger, validateProjectionDelta } from '../src/service.mjs';
 
 const emptyDelta = () => ({
   kind:'projection_delta.v1',orders:[],stock:[],stockMovements:[],customerCredits:[],repayments:[],paymentEntries:[]
@@ -80,6 +80,27 @@ test('staff shift projection is privacy-minimized, validated and immutable after
   applyStaffShiftLedgerDelta(ledger, { staffShifts:[closed] });
   assert.throws(() => applyStaffShiftLedgerDelta(ledger, { staffShifts:[{ ...closed, closingCashPaise:420 }] }), (error) => error.code === 'staff_shift_closed_identity_conflict');
   assert.throws(() => applyStaffShiftLedgerDelta(ledger, { staffShifts:[{ ...closed, openingCashPaise:600 }] }), (error) => error.code === 'staff_shift_identity_conflict');
+});
+
+test('cash drawer movement projection is allow-listed, append-only, manager-scoped, and tied to an open shift', () => {
+  const shift = { shiftId:'55555555-5555-4555-8555-555555555555', sessionType:'staff_shift', openedAtEpochMs:1000, closedAtEpochMs:null, openingCashPaise:500, expectedCashPaise:500, closingCashPaise:null };
+  const movement = { movementId:'66666666-6666-4666-8666-666666666666', shiftId:shift.shiftId, direction:'cash_in', amountPaise:250 };
+  const payload = { ...emptyDelta(), cashDrawerMovements:[movement] };
+  assert.equal(validateProjectionDelta(payload), true);
+  assert.throws(() => authorizeProjectionForRole('cashier', payload), (error) => error instanceof ApiError && error.code === 'cashier_business_permission_denied');
+  assert.equal(authorizeProjectionForRole('manager', payload), true);
+  invalid({ ...emptyDelta(), cashDrawerMovements:[{ ...movement, note:'private reason' }] });
+  invalid({ ...emptyDelta(), cashDrawerMovements:[{ ...movement, amountPaise:0 }] });
+  invalid({ ...emptyDelta(), cashDrawerMovements:[movement, movement] });
+  const shifts = emptyStaffShiftLedger();
+  applyStaffShiftLedgerDelta(shifts, { staffShifts:[shift] });
+  const ledger = emptyCashDrawerMovementLedger();
+  applyCashDrawerMovementLedgerDelta(ledger, payload, shifts);
+  assert.deepEqual([...ledger.values()], [movement]);
+  assert.throws(() => applyCashDrawerMovementLedgerDelta(ledger, payload, shifts), (error) => error.code === 'cash_drawer_movement_id_conflict');
+  assert.throws(() => applyCashDrawerMovementLedgerDelta(emptyCashDrawerMovementLedger(), payload, emptyStaffShiftLedger()), (error) => error.code === 'cash_drawer_movement_shift_unavailable');
+  const closed = new Map([[shift.shiftId, { ...shift, closedAtEpochMs:2000, closingCashPaise:750 }]]);
+  assert.throws(() => applyCashDrawerMovementLedgerDelta(emptyCashDrawerMovementLedger(), payload, closed), (error) => error.code === 'cash_drawer_movement_shift_unavailable');
 });
 
 test('projection contract rejects unknown payload kinds and unexpected fields', () => {

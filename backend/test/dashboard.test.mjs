@@ -630,6 +630,8 @@ test('owner overview route requires authentication and serves only owner static 
   assert.match(pageText, /id="conflicts-older-button"/);
   assert.match(pageText, /Shift &amp; drawer sessions/);
   assert.match(pageText, /id="shifts-rows"/);
+  assert.match(pageText, /Recorded cash in/);
+  assert.match(pageText, /Recorded cash out/);
   assert.match(pageText, /Staff access/);
   assert.match(pageText, /id="staff-invite-form"/);
   assert.match(pageText, /id="staff-audit-rows"/);

@@ -678,11 +678,14 @@ import { captureOwnerRequestScope, isOwnerRequestScopeCurrent, StaleOwnerRespons
         const row = document.createElement('tr');
         const closed = shift.closedAtEpochMs !== null;
         const variance = closed ? shift.closingCashPaise - shift.expectedCashPaise : null;
-        const values = [shift.shiftId, shift.sessionType === 'staff_shift' ? 'Staff shift (label unauthenticated)' : 'Cash drawer', new Date(shift.openedAtEpochMs).toLocaleString(), closed ? 'Closed' : 'Open', money(shift.openingCashPaise), money(shift.expectedCashPaise), closed ? money(shift.closingCashPaise) : 'Not counted', closed ? money(variance) : 'Not available'];
+        const cashMovements = shift.cashMovements ?? [];
+        const cashIn = cashMovements.filter((movement) => movement.direction === 'cash_in').reduce((total, movement) => total + movement.amountPaise, 0);
+        const cashOut = cashMovements.filter((movement) => movement.direction === 'cash_out').reduce((total, movement) => total + movement.amountPaise, 0);
+        const values = [shift.shiftId, shift.sessionType === 'staff_shift' ? 'Staff shift (label unauthenticated)' : 'Cash drawer', new Date(shift.openedAtEpochMs).toLocaleString(), closed ? 'Closed' : 'Open', money(shift.openingCashPaise), money(shift.expectedCashPaise), money(cashIn), money(cashOut), closed ? money(shift.closingCashPaise) : 'Not counted', closed ? money(variance) : 'Not available'];
         values.forEach((value) => { const cell = document.createElement('td'); cell.textContent = value; row.append(cell); });
         return row;
       });
-      if (!rows.length) { const row = document.createElement('tr'); const cell = document.createElement('td'); cell.colSpan = 8; cell.className = 'empty-row'; cell.textContent = 'No accepted shift sessions are available.'; row.append(cell); rows.push(row); }
+      if (!rows.length) { const row = document.createElement('tr'); const cell = document.createElement('td'); cell.colSpan = 10; cell.className = 'empty-row'; cell.textContent = 'No accepted shift sessions are available.'; row.append(cell); rows.push(row); }
       $('shifts-rows').replaceChildren(...rows);
       $('shifts-evidence-list').replaceChildren(...Object.values(data.evidence).map((text) => { const item = document.createElement('li'); item.textContent = text; return item; }));
       setStatus($('shifts-status'), `${data.shiftCount} accepted session summaries loaded through server revision ${data.serverRevision}.`, 'success');
