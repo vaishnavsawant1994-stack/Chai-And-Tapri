@@ -117,8 +117,11 @@ test('authenticated tenant sync journal preserves idempotency and exposes revisi
     assert.equal(latestAuditPage.events[0].serverRevision,3);
     assert.equal(latestAuditPage.nextBeforeRevision,3);
     const olderAuditPage=await service.shopAuditHistory(actor,1,latestAuditPage.nextBeforeRevision);
-    assert.equal(olderAuditPage.hasMore,false);
-    assert.equal(olderAuditPage.events[0].serverRevision,1);
+    assert.equal(olderAuditPage.hasMore,true);
+    assert.equal(olderAuditPage.events[0].serverRevision,2);
+    const oldestAuditPage=await service.shopAuditHistory(actor,1,olderAuditPage.nextBeforeRevision);
+    assert.equal(oldestAuditPage.hasMore,false);
+    assert.equal(oldestAuditPage.events[0].serverRevision,1);
     const closeEvent={type:'business.command.v1',schemaVersion:1,eventId:randomUUID(),commandId:`shift-close-${randomUUID()}`,businessId:enrollment.businessId,shopId:enrollment.shopId,deviceId,baseRevision:3,payload:{...projectionDelta([]),staffShifts:[{...shift,closedAtEpochMs:Date.now()+1000,expectedCashPaise:1250,closingCashPaise:1200}]}};
     assert.equal((await service.submitEvents(actor,[closeEvent])).results[0].status,'accepted');
     await assert.rejects(service.submitEvents(actor,[{...closeEvent,eventId:randomUUID(),commandId:`shift-alter-${randomUUID()}`,baseRevision:4,payload:{...closeEvent.payload,staffShifts:[{...closeEvent.payload.staffShifts[0],closingCashPaise:900}]}}]),(e)=>e instanceof ApiError&&e.code==='staff_shift_closed_identity_conflict');
