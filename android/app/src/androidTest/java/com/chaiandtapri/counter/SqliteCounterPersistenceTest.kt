@@ -6943,6 +6943,93 @@ class SqliteCounterPersistenceTest {
         }
     }
 
+    @Test fun paymentCanCreateProfileAndRecordUdharAfterReturningFromDirectory() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        LocalSessionState.establish("Synthetic CT-10 New Customer Owner")
+        val seed = CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true)
+        assertTrue(seed.saveProduct(TapriProduct("ct10_new_profile_tea", "CT10 New Profile Tea", "Chai", 1250, priceConfirmed = true)).contains("Product saved"))
+        assertTrue(seed.confirmOpeningStock("ct10_new_profile_tea", 2, "synthetic new-profile payment", "ct10-new-profile-stock").contains("2 units"))
+        val draft = seed.apply("ct10-new-profile-order", ProposedCommand("create", null, "Synthetic payment due", "ct10_new_profile_tea", 1))
+        assertTrue(draft.startsWith("Order #"))
+        val orderNumber = seed.allOrders().single().number
+        assertTrue(seed.apply("ct10-new-profile-ready", ProposedCommand("ready", orderNumber, "Ready")).contains("ready"))
+        assertTrue(seed.apply("ct10-new-profile-given", ProposedCommand("given", orderNumber, "Given")).contains("given"))
+        seed.close()
+        val activity = instrumentation.startActivitySync(Intent(context, PaymentActivity::class.java)
+            .putExtra(PaymentActivity.EXTRA_ORDER_NUMBER, orderNumber).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        var directory: CustomerCreditActivity? = null
+        try {
+            fun node(prefix: String): AccessibilityNodeInfo {
+                repeat(100) {
+                    val root = instrumentation.uiAutomation.rootInActiveWindow
+                    fun find(current: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+                        if (current == null) return null
+                        if (current.text?.toString()?.startsWith(prefix, ignoreCase = true) == true) return AccessibilityNodeInfo.obtain(current)
+                        for (index in 0 until current.childCount) current.getChild(index)?.let { child ->
+                            val found = try { find(child) } finally { child.recycle() }
+                            if (found != null) return found
+                        }
+                        return null
+                    }
+                    val found = try { find(root) } finally { root?.recycle() }
+                    found?.let { return it }
+                    Thread.sleep(100)
+                }
+                throw AssertionError("Payment customer-create UI element not found: $prefix")
+            }
+            fun click(prefix: String) {
+                val target = node(prefix)
+                try { assertTrue("Unable to select $prefix", target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) }
+                finally { target.recycle() }
+            }
+            fun enter(hint: String, value: String) {
+                val target = node(hint)
+                try { assertTrue("Unable to enter $hint", target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+                })) } finally { target.recycle() }
+            }
+            val monitor = instrumentation.addMonitor(CustomerCreditActivity::class.java.name, null, false)
+            click("Record Udhar for existing customer ID")
+            click("Open customer directory")
+            directory = instrumentation.waitForMonitorWithTimeout(monitor, 5_000) as? CustomerCreditActivity
+            assertNotNull("Payment should route to the customer directory", directory)
+            click("Add customer")
+            click("Create new customer")
+            enter("Customer name", "Payment Directory Customer")
+            click("Save profile")
+            click("Back")
+
+            val profileStore = CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true)
+            val profile = profileStore.customerProfiles().single()
+            assertEquals("Payment Directory Customer", profile.displayName)
+            assertTrue(profile.customerId.startsWith("cust-"))
+            profileStore.close()
+
+            click("Record Udhar for existing customer ID")
+            click("Payment Directory Customer")
+            click("Continue")
+            instrumentation.runOnMainSync { activity.finish() }
+            instrumentation.waitForIdleSync()
+            val saved = CounterModel(SqliteCounterPersistence(context), requireConfiguredProducts = true)
+            try {
+                val order = saved.allOrders().single()
+                assertEquals(1250, order.creditPaise)
+                assertEquals(0, order.duePaise)
+                assertEquals(1250, saved.creditBalance(profile.customerId))
+                val receivable = saved.paymentHistory().single { it.status == "receivable" }
+                assertEquals(profile.customerId, receivable.customerId)
+                assertEquals(1250, receivable.amountPaise)
+                assertEquals(1, saved.stockMovements().count { it.orderNumber == orderNumber && it.reason == "sale_handover" })
+                assertEquals(1, saved.stockLevels()["ct10_new_profile_tea"])
+            } finally { saved.close() }
+        } finally {
+            instrumentation.runOnMainSync { directory?.finish(); activity.finish(); LocalSessionState.clear() }
+            context.deleteDatabase(SqliteCounterPersistence.DATABASE_NAME)
+        }
+    }
+
     @Test fun quickSaleUiRecordsCashAndUpiPendingAsDifferentPaymentStates() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
