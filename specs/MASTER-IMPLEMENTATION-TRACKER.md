@@ -1,6 +1,10 @@
 ## Current-source CT-10 partial Udhar from Payment - 5 December 2026
 
-Focused API 37 test `paymentUiRecordsUdharAgainstSavedCustomerProfile` passed 1/1 for an actual Payment UI partial-credit flow. A synthetic INR 18 order recorded INR 7.25 against a saved customer; after closing the screen and reopening encrypted storage, the test verified INR 10.75 remaining due, INR 7.25 order/customer credit, receivable ledger amount, credit state, and one inventory handover movement. JUnit evidence is in `android/app/build/outputs/androidTest-results/connected/debug/`. Full Android regression not rerun; CT-10, CAT-051B and the overall six-wave product remain partial. See `PROJECT-PROGRESS-AUDIT-2026-12-04.md`.
+Focused API 37 test `paymentUiRecordsUdharAgainstSavedCustomerProfile` passed 1/1 for an actual Payment UI partial-credit flow. A synthetic INR 18 order recorded INR 7.25 against a saved customer; after closing the screen and reopening encrypted storage, the test verified INR 10.75 remaining due, INR 7.25 order/customer credit, receivable ledger amount, credit state, and one inventory handover movement. JUnit evidence is in `android/app/build/outputs/androidTest-results/connected/debug/`. This was focused evidence before the subsequent full-suite run recorded below; CT-10, CAT-051B and the overall six-wave product remain partial. See `PROJECT-PROGRESS-AUDIT-2026-12-04.md`.
+
+## Current-source API 37 instrumentation regression - 5 December 2026
+
+The complete current-source Android instrumentation suite passed **174/174**, 0 failures/errors/skips, in 18m06s on `Tapri_Recovery_Isolated`. It includes the CT-10 partial-Udhar UI test and current synthetic recovery/transaction workflows. GitHub Actions [run 47489907533](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47489907533) passed browser, PostgreSQL backend, Android JVM/build/lint. The emulator run remains separate from CI. See `ANDROID-REGRESSION-2026-12-05.md`; physical and production qualification gates remain open.
 
 ## Current-source CT-27 remote CI verification - 4 December 2026
 

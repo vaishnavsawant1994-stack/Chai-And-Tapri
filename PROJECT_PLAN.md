@@ -1496,3 +1496,7 @@ The focused API 37 instrumentation test `paymentCanCreateProfileAndRecordUdharAf
 ## 5 December 2026 - CT-10 partial Udhar from Payment
 
 Focused API 37 instrumentation `paymentUiRecordsUdharAgainstSavedCustomerProfile` passed **1/1**. The test selected a saved customer for a synthetic 1,800-paise order and entered 725 paise Udhar. After closing Payment and reopening encrypted storage, it verified 725 paise credit and customer receivable, 1,075 paise still due, credit payment state, one handover stock movement, and expected stock level. The JUnit result is under `android/app/build/outputs/androidTest-results/connected/debug/`. This focused addition is not a full-suite rerun and does not complete CT-10, recovery qualification, or the overall product. See `specs/PROJECT-PROGRESS-AUDIT-2026-12-04.md`.
+
+## 5 December 2026 - Current-source Android regression
+
+The complete API 37 `Tapri_Recovery_Isolated` instrumentation suite passed **174/174**, with 0 failures, errors, or skips, in 18m06s. This includes the partial-Udhar Payment UI test. JUnit and HTML evidence, along with scope limits, are recorded in [Android regression report](specs/ANDROID-REGRESSION-2026-12-05.md). GitHub Actions [run 47489907533](https://github.com/vaishnavsawant1994-stack/Chai-And-Tapri/actions/runs/47489907533) passed browser, PostgreSQL backend, Android JVM/build/lint jobs for commit `7e6848a`. Emulator qualification remains limited to tested API 37 scenarios; hardware, field, independent security and production gates remain open.
